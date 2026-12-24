@@ -149,11 +149,29 @@ class GroundZone:
 
 
 @dataclass(frozen=True)
+class EstimatedContactPoint:
+    """Estimación puntual de contacto con el suelo derivada del bounding box 2D.
+
+    IMPORTANTE: no representa un punto de contacto físico comprobado (p. ej. una
+    rueda detectada), sino una referencia geométrica aproximada con peso de
+    fiabilidad relativo para evaluación espacial.
+    """
+
+    label: str
+    source_region: str  # "bbox_bottom_edge" | "bbox_lower_inset"
+    image_point: tuple[float, float]
+    plane_point: tuple[float, float]
+    weight: float
+    within_plane_bounds: bool
+
+
+@dataclass(frozen=True)
 class ProjectedVehicle:
     """Proyección geométrica independiente de un ``TrackedVehicle`` sobre el suelo.
 
     No modifica el ``TrackedVehicle`` original y conserva su trazabilidad
     completa (``track_id``, ``camera_id``, ``frame_id``, ``timestamp``).
+    Mantiene ``original_bottom_center`` y ``plane_position`` por compatibilidad.
     """
 
     track_id: int
@@ -169,6 +187,33 @@ class ProjectedVehicle:
     plane_position: tuple[float, float]
     plane_unit: PlaneUnit
     within_plane_bounds: bool
+    estimated_ground_contact_points: tuple[EstimatedContactPoint, ...] = ()
+    estimated_contact_centroid_plane: tuple[float, float] | None = None
+    contact_projection_ratio: float = 1.0
+
+
+@dataclass(frozen=True)
+class UnprojectableVehicle:
+    """Registro explícito de un vehículo que no pudo proyectarse sobre el suelo."""
+
+    track_id: int
+    camera_id: str
+    frame_id: int
+    timestamp: float
+    class_id: int
+    class_name: str
+    confidence: float
+    frame_resolution: tuple[int, int]
+    original_bbox: tuple[float, float, float, float]
+    reason: str
+
+
+@dataclass(frozen=True)
+class VehicleProjectionBatch:
+    """Resultado completo de proyectar un conjunto de vehículos sin descartes silenciosos."""
+
+    projected: tuple[ProjectedVehicle, ...] = ()
+    unprojectable: tuple[UnprojectableVehicle, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -224,3 +269,4 @@ class VehicleSpaceRelation:
     bbox_intersection_area: float | None = None
     bbox_space_iou: float | None = None
     bbox_overlap_ratio: float | None = None
+    contact_points_inside_ratio: float | None = None

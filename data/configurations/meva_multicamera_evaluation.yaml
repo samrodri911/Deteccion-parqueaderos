@@ -1,0 +1,41 @@
+num_temporal_samples: 10
+min_visible_ratio: 0.15
+min_selection_score: 0.45
+require_valid_calibration: false
+dynamic_occlusion_min_overlap: 0.1
+use_detector_for_dynamic_occlusion: true
+weights:
+  visibility: 0.3
+  occlusion: 0.25
+  perspective: 0.2
+  image_quality: 0.15
+  temporal_stability: 0.1
+space_mappings:
+- global_space_id: MEVA_P2_01
+  notes: Bahía sur Parking 2 observada por MEVA G328 (parking_001) y G424 (parking_002)
+  camera_refs:
+  - camera_id: parking_001
+    local_space_id: P2_01
+  - camera_id: parking_002
+    local_space_id: P2_01
+- global_space_id: MEVA_P2_02
+  notes: Bahía sur Parking 2 observada por MEVA G328 (parking_001) y G424 (parking_002)
+  camera_refs:
+  - camera_id: parking_001
+    local_space_id: P2_02
+  - camera_id: parking_002
+    local_space_id: P2_02
+- global_space_id: MEVA_P2_03
+  notes: Bahía sur Parking 2 observada por MEVA G328 (parking_001) y G424 (parking_002)
+  camera_refs:
+  - camera_id: parking_001
+    local_space_id: P2_03
+  - camera_id: parking_002
+    local_space_id: P2_03
+- global_space_id: MEVA_P2_04
+  notes: Bahía sur Parking 2 observada por MEVA G328 (parking_001) y G424 (parking_002)
+  camera_refs:
+  - camera_id: parking_001
+    local_space_id: P2_04
+  - camera_id: parking_002
+    local_space_id: P2_04

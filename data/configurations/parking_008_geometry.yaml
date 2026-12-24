@@ -1,0 +1,121 @@
+camera_id: parking_008
+reference_resolution:
+- 960
+- 720
+coordinate_convention: Los polígonos y puntos de imagen se almacenan en coordenadas
+  normalizadas [0, 1] respecto a reference_resolution. El plano de referencia proyectado
+  se deriva al cargar a partir de la calibración.
+calibration:
+  reference_resolution:
+  - 960
+  - 720
+  image_points_normalized:
+  - - 0.104167
+    - 0.583333
+  - - 0.46875
+    - 0.548611
+  - - 0.583333
+    - 0.777778
+  - - 0.15625
+    - 0.861111
+  plane_points:
+  - - 100.0
+    - 150.0
+  - - 700.0
+    - 150.0
+  - - 700.0
+    - 450.0
+  - - 100.0
+    - 450.0
+  plane_spec:
+    output_width: 800
+    output_height: 600
+    unit: arbitrary
+    origin: top_left
+    pixels_per_unit: 1.0
+  notes: Bahía delantera con líneas blancas visibles (960x720).
+spaces:
+- space_id: F01
+  camera_id: parking_008
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 960
+  - 720
+  polygon_normalized:
+  - - 0.25
+    - 0.944444
+  - - 0.390625
+    - 0.868056
+  - - 0.182292
+    - 0.583333
+  - - 0.091667
+    - 0.604167
+  notes: Ocupado por camioneta blanca
+- space_id: F02
+  camera_id: parking_008
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 960
+  - 720
+  polygon_normalized:
+  - - 0.390625
+    - 0.868056
+  - - 0.526042
+    - 0.743056
+  - - 0.276042
+    - 0.5625
+  - - 0.182292
+    - 0.583333
+  notes: Ocupado por sedán plateado
+- space_id: F03
+  camera_id: parking_008
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 960
+  - 720
+  polygon_normalized:
+  - - 0.526042
+    - 0.743056
+  - - 0.625
+    - 0.652778
+  - - 0.375
+    - 0.541667
+  - - 0.276042
+    - 0.5625
+  notes: Cajón vacío observado
+zones:
+- zone_id: OBS_PALM
+  camera_id: parking_008
+  zone_type: obstacle
+  label: Isla
+  reference_resolution:
+  - 960
+  - 720
+  polygon_normalized:
+  - - 0.515625
+    - 0.590278
+  - - 0.713542
+    - 0.590278
+  - - 0.703125
+    - 0.513889
+  - - 0.520833
+    - 0.513889
+- zone_id: LANE_MAIN
+  camera_id: parking_008
+  zone_type: driving_lane
+  label: Carril
+  reference_resolution:
+  - 960
+  - 720
+  polygon_normalized:
+  - - 0.041667
+    - 0.583333
+  - - 0.520833
+    - 0.5625
+  - - 0.520833
+    - 0.479167
+  - - 0.041667
+    - 0.506944

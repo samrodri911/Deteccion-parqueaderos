@@ -1,0 +1,31 @@
+# Configuración de evaluación y selección multicámara (Fase 4).
+# IMPORTANTE: los pesos son HIPÓTESIS INICIALES configurables, no valores
+# validados científicamente con ground truth multicámara.
+
+num_temporal_samples: 10
+min_visible_ratio: 0.15
+min_selection_score: 0.45
+require_valid_calibration: false
+dynamic_occlusion_min_overlap: 0.10
+use_detector_for_dynamic_occlusion: true
+
+weights:
+  visibility: 0.30          # Cobertura FOV, borde, origen y calibración
+  occlusion: 0.25           # Oclusiones estáticas, dinámicas confirmadas y ambiguas
+  perspective: 0.20         # Área en píxeles, lado mínimo y compresión de perspectiva
+  image_quality: 0.15       # Nitidez, iluminación, contraste, exposición y ruido
+  temporal_stability: 0.10  # Consistencia entre fotogramas muestreados
+
+# Correspondencias explícitas entre cámaras que observan el MISMO espacio físico.
+# Nunca se relacionan espacios solo por compartir el mismo space_id local.
+# parking_005 y parking_006 son parqueaderos distintos, por lo que no se mapean juntos.
+# Ejemplo futuro para cámaras MEVA (Parking 1):
+# space_mappings:
+#   - global_space_id: "MEVA_P1_01"
+#     notes: "Espacio observado simultáneamente por G424 y G340"
+#     camera_refs:
+#       - camera_id: "meva_g424"
+#         local_space_id: "P1_01"
+#       - camera_id: "meva_g340"
+#         local_space_id: "S01"
+space_mappings: []

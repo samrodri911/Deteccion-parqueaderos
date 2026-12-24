@@ -1,0 +1,49 @@
+# Configuración inicial del motor inteligente de ocupación (Fase 5).
+# IMPORTANTE: estos valores son parámetros iniciales configurables de partida,
+# no umbrales universalmente validados con ground truth anotado.
+
+# Detección y tracks
+min_detection_confidence: 0.30
+lost_track_weight_factor: 0.50
+max_lost_track_grace_seconds: 1.0
+
+# Pesos de asociación geométrica vehículo-espacio (deben sumar 1.0)
+weight_contact_ratio: 0.50
+weight_point_inside: 0.25
+weight_bbox_overlap: 0.15
+weight_detection_confidence: 0.10
+
+# Umbrales geométricos y desambiguación de espacio anfitrión
+primary_contact_threshold: 0.45
+boundary_contact_threshold: 0.20
+min_parked_association_score: 0.48
+host_dominance_margin: 0.15
+min_bbox_overlap_for_interaction: 0.08
+
+# Cinemática y trayectoria de tracks (señal para circulación vs estacionamiento)
+motion_window_seconds: 1.5
+min_motion_eval_seconds: 0.35
+min_moving_displacement_plane: 35.0
+min_moving_speed_plane_per_sec: 40.0
+max_stationary_displacement_plane: 18.0
+
+# Ponderación asimétrica con Fase 4 (evidencia positiva vs negativa)
+min_free_camera_score: 0.55
+min_effective_visibility_for_free: 0.60
+max_ambiguous_overlap_for_free: 0.20
+
+# Fusión multicámara normalizada y contradicciones
+max_sync_time_delta_seconds: 1.0
+reliable_camera_threshold: 0.55
+contradiction_dominance_margin: 0.25
+
+# Estabilización temporal e histéresis (frames + segundos)
+ema_tau_seconds: 1.0
+occupy_enter_threshold: 0.52
+occupy_keep_threshold: 0.38
+free_enter_threshold: 0.58
+min_frames_to_occupy: 3
+min_seconds_to_occupy: 0.6
+min_frames_to_free: 4
+min_seconds_to_free: 1.2
+max_hold_without_evidence_seconds: 5.0

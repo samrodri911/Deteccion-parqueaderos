@@ -44,6 +44,24 @@ def build_shapely_polygon(vertices: Vertices) -> Polygon:
     return Polygon(vertices)
 
 
+def clip_polygon_to_unit_square(vertices: Vertices) -> tuple[tuple[float, float], ...]:
+    """Recorta un polígono normalizado contra ``[0, 1] x [0, 1]`` preservando sus aristas.
+
+    Evita deformar el ángulo de las líneas divisorias cuando un vértice cae
+    ligeramente fuera del campo visual de la cámara.
+    """
+    poly = build_shapely_polygon(vertices)
+    if not poly.is_valid:
+        raise GeometryError("No se puede recortar un polígono inválido o autointersecado.")
+    clipped = poly.intersection(box(0.0, 0.0, 1.0, 1.0))
+    if clipped.is_empty or clipped.geom_type != "Polygon" or clipped.area <= 0.0:
+        raise GeometryError("El recorte contra [0, 1] x [0, 1] no produjo un polígono válido.")
+    coords = list(clipped.exterior.coords)
+    if len(coords) > 1 and coords[0] == coords[-1]:
+        coords = coords[:-1]
+    return tuple((float(x), float(y)) for x, y in coords)
+
+
 def is_point_inside(point: tuple[float, float], vertices: Vertices) -> bool:
     """Retorna ``True`` si el punto está estrictamente dentro del polígono."""
     poly = build_shapely_polygon(vertices)
@@ -355,6 +373,16 @@ def analyze_vehicle_relations(
                 bbox_iou = (inter_area / union_area) if union_area > 0.0 else 0.0
                 bbox_ratio = inter_area / float(px_poly.area)
 
+        contact_ratio: float | None = None
+        est_contacts = projected_vehicle.estimated_ground_contact_points
+        if est_contacts:
+            total_w = sum(p.weight for p in est_contacts)
+            if total_w > 0.0:
+                inside_w = sum(
+                    p.weight for p in est_contacts if plane_poly.covers(Point(p.plane_point))
+                )
+                contact_ratio = float(inside_w / total_w)
+
         relations.append(
             VehicleSpaceRelation(
                 track_id=projected_vehicle.track_id,
@@ -368,6 +396,7 @@ def analyze_vehicle_relations(
                 bbox_intersection_area=bbox_inter_area,
                 bbox_space_iou=bbox_iou,
                 bbox_overlap_ratio=bbox_ratio,
+                contact_points_inside_ratio=contact_ratio,
             )
         )
 

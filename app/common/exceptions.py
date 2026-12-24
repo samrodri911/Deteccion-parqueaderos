@@ -47,3 +47,7 @@ class CalibrationError(ParkingVisionError):
 
 class GeometryError(ParkingVisionError):
     """Error en la validación, persistencia o análisis geométrico de espacios."""
+
+
+class EvaluationError(ParkingVisionError):
+    """Error en la evaluación de visibilidad, calidad o selección multicámara."""

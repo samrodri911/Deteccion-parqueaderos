@@ -1,0 +1,258 @@
+camera_id: parking_009
+reference_resolution:
+- 1280
+- 960
+coordinate_convention: Los polígonos y puntos de imagen se almacenan en coordenadas
+  normalizadas [0, 1] respecto a reference_resolution. El plano de referencia proyectado
+  se deriva al cargar a partir de la calibración.
+calibration:
+  reference_resolution:
+  - 1280
+  - 960
+  image_points_normalized:
+  - - 0.360938
+    - 0.223958
+  - - 0.55625
+    - 0.23125
+  - - 0.785156
+    - 0.994792
+  - - 0.195312
+    - 0.994792
+  plane_points:
+  - - 350.0
+    - 100.0
+  - - 650.0
+    - 100.0
+  - - 650.0
+    - 780.0
+  - - 350.0
+    - 780.0
+  plane_spec:
+    output_width: 1000
+    output_height: 880
+    unit: arbitrary
+    origin: top_left
+    pixels_per_unit: 1.0
+  notes: UFPArk ESTACIONAMENTO I (1280x960, líneas blancas rectas en ambos lados).
+spaces:
+- space_id: L01
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.214844
+    - 0.220833
+  - - 0.18125
+    - 0.302083
+  - - 0.34375
+    - 0.302083
+  - - 0.360938
+    - 0.223958
+  notes: Costado izquierdo UFPArk
+- space_id: L02
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.18125
+    - 0.302083
+  - - 0.145313
+    - 0.390625
+  - - 0.325
+    - 0.390625
+  - - 0.34375
+    - 0.302083
+  notes: Costado izquierdo UFPArk
+- space_id: L03
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.145313
+    - 0.390625
+  - - 0.104688
+    - 0.489583
+  - - 0.304688
+    - 0.489583
+  - - 0.325
+    - 0.390625
+  notes: Costado izquierdo UFPArk
+- space_id: L04
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.104688
+    - 0.489583
+  - - 0.05625
+    - 0.609375
+  - - 0.279687
+    - 0.609375
+  - - 0.304688
+    - 0.489583
+  notes: Costado izquierdo UFPArk
+- space_id: L05
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.05625
+    - 0.609375
+  - - 0.001563
+    - 0.755208
+  - - 0.248438
+    - 0.755208
+  - - 0.279687
+    - 0.609375
+  notes: Costado izquierdo UFPArk
+- space_id: L06
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.207813
+    - 0.9375
+  - - 0.248438
+    - 0.755208
+  - - 0.001563
+    - 0.755208
+  - - 0.0
+    - 0.9375
+  notes: Costado izquierdo UFPArk
+- space_id: R01
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.55625
+    - 0.23125
+  - - 0.573438
+    - 0.296875
+  - - 0.738281
+    - 0.296875
+  - - 0.707031
+    - 0.234375
+  notes: Costado derecho UFPArk
+- space_id: R02
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.573438
+    - 0.296875
+  - - 0.595313
+    - 0.375
+  - - 0.779687
+    - 0.375
+  - - 0.738281
+    - 0.296875
+  notes: Costado derecho UFPArk
+- space_id: R03
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.595313
+    - 0.375
+  - - 0.621875
+    - 0.466667
+  - - 0.829688
+    - 0.466667
+  - - 0.779687
+    - 0.375
+  notes: Costado derecho UFPArk
+- space_id: R04
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.621875
+    - 0.466667
+  - - 0.654687
+    - 0.575
+  - - 0.890625
+    - 0.575
+  - - 0.829688
+    - 0.466667
+  notes: Costado derecho UFPArk
+- space_id: R05
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.654687
+    - 0.575
+  - - 0.69375
+    - 0.70625
+  - - 0.964844
+    - 0.70625
+  - - 0.890625
+    - 0.575
+  notes: Costado derecho UFPArk
+- space_id: R06
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.69375
+    - 0.70625
+  - - 0.740625
+    - 0.8625
+  - - 0.998437
+    - 0.8625
+  - - 0.964844
+    - 0.70625
+  notes: Costado derecho UFPArk
+zones:
+- zone_id: LANE_CENTER
+  camera_id: parking_009
+  zone_type: driving_lane
+  label: Carril central
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.195312
+    - 0.994792
+  - - 0.785156
+    - 0.994792
+  - - 0.55625
+    - 0.23125
+  - - 0.360938
+    - 0.223958

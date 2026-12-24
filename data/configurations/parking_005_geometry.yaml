@@ -33,10 +33,9 @@ calibration:
     unit: arbitrary
     origin: top_left
     pixels_per_unit: 1.0
-  notes: 'Calibración multi-fila ampliada (abarca Fila A y espina B/C en unidades
-    ARBITRARIAS, sin escala métrica física). Canvas 1140x1090 para incluir todas las
-    filas visibles y el vehículo #1 sin recortes. Puntos de validación independientes
-    distribuidos en filas A, B, C y D.'
+  notes: 'Calibración multi-fila (Fila A y espina B/C, unidades ARBITRARIAS). Subfase
+    3.3: recorte geométrico exacto con Shapely contra [0, 1]^2 para preservar rectas
+    las líneas divisorias en B08, C06* y D01..D02.'
   validation_image_points_normalized:
   - - 0.204717
     - 0.304365
@@ -225,14 +224,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.179556
-    - 0.471048
-  - - 0.28004
-    - 0.451124
-  - - 0.382301
-    - 0.539815
   - - 0.272578
     - 0.564776
+  - - 0.382301
+    - 0.539815
+  - - 0.28004
+    - 0.451124
+  - - 0.179556
+    - 0.471048
   notes: Bahía central cara norte (visible)
 - space_id: B02
   camera_id: parking_005
@@ -242,14 +241,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.28004
-    - 0.451124
-  - - 0.375516
-    - 0.432193
-  - - 0.485928
-    - 0.516241
   - - 0.382301
     - 0.539815
+  - - 0.485928
+    - 0.516241
+  - - 0.375516
+    - 0.432193
+  - - 0.28004
+    - 0.451124
   notes: Bahía central cara norte (visible)
 - space_id: B03
   camera_id: parking_005
@@ -259,14 +258,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.375516
-    - 0.432193
-  - - 0.467229
-    - 0.414008
-  - - 0.584898
-    - 0.493726
   - - 0.485928
     - 0.516241
+  - - 0.584898
+    - 0.493726
+  - - 0.467229
+    - 0.414008
+  - - 0.375516
+    - 0.432193
   notes: Bahía central cara norte (visible)
 - space_id: B04
   camera_id: parking_005
@@ -276,14 +275,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.467229
-    - 0.414008
-  - - 0.553713
-    - 0.39686
-  - - 0.677715
-    - 0.472611
   - - 0.584898
     - 0.493726
+  - - 0.677715
+    - 0.472611
+  - - 0.553713
+    - 0.39686
+  - - 0.467229
+    - 0.414008
   notes: Esquina SE junto a base del poste de luz (registrada como obstáculo)
 - space_id: B05
   camera_id: parking_005
@@ -293,14 +292,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.553713
-    - 0.39686
-  - - 0.639376
-    - 0.379875
-  - - 0.769167
-    - 0.451806
   - - 0.677715
     - 0.472611
+  - - 0.769167
+    - 0.451806
+  - - 0.639376
+    - 0.379875
+  - - 0.553713
+    - 0.39686
   notes: Esquina SO junto a base del poste de luz (registrada como obstáculo)
 - space_id: B06
   camera_id: parking_005
@@ -310,14 +309,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.639376
-    - 0.379875
-  - - 0.717212
-    - 0.364441
-  - - 0.85185
-    - 0.432997
   - - 0.769167
     - 0.451806
+  - - 0.85185
+    - 0.432997
+  - - 0.717212
+    - 0.364441
+  - - 0.639376
+    - 0.379875
   notes: Bahía central cara norte (visible)
 - space_id: B07
   camera_id: parking_005
@@ -327,14 +326,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.717212
-    - 0.364441
-  - - 0.793091
-    - 0.349396
-  - - 0.932077
-    - 0.414746
   - - 0.85185
     - 0.432997
+  - - 0.932077
+    - 0.414746
+  - - 0.793091
+    - 0.349396
+  - - 0.717212
+    - 0.364441
   notes: Bahía central cara norte (visible)
 - space_id: B08
   camera_id: parking_005
@@ -344,15 +343,18 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.793091
-    - 0.349396
   - - 0.861472
     - 0.335837
-  - - 1.0
-    - 0.39837
+  - - 0.793091
+    - 0.349396
   - - 0.932077
     - 0.414746
-  notes: Bahía central cara norte (visible)
+  - - 1.0
+    - 0.399294
+  - - 1.0
+    - 0.39659
+  notes: Recortado geométricamente contra el borde derecho del FOV preservando la
+    arista divisoria
 - space_id: C01
   camera_id: parking_005
   enabled: true
@@ -361,14 +363,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.272578
-    - 0.564776
-  - - 0.383356
-    - 0.539575
-  - - 0.508132
-    - 0.647644
   - - 0.386779
     - 0.679844
+  - - 0.508132
+    - 0.647644
+  - - 0.383356
+    - 0.539575
+  - - 0.272578
+    - 0.564776
   notes: Líneas visibles en asfalto
 - space_id: C02
   camera_id: parking_005
@@ -378,14 +380,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.383356
-    - 0.539575
-  - - 0.485928
-    - 0.516241
-  - - 0.61967
-    - 0.618048
   - - 0.508132
     - 0.647644
+  - - 0.61967
+    - 0.618048
+  - - 0.485928
+    - 0.516241
+  - - 0.383356
+    - 0.539575
   notes: 'Ocupado por hatchback blanco #3; esquina superior oculta bajo carrocería'
 - space_id: C03
   camera_id: parking_005
@@ -395,14 +397,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.485928
-    - 0.516241
-  - - 0.586784
-    - 0.493297
-  - - 0.728574
-    - 0.58915
   - - 0.61967
     - 0.618048
+  - - 0.728574
+    - 0.58915
+  - - 0.586784
+    - 0.493297
+  - - 0.485928
+    - 0.516241
   notes: Líneas visibles en asfalto
 - space_id: C04
   camera_id: parking_005
@@ -412,14 +414,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.586784
-    - 0.493297
-  - - 0.680397
-    - 0.472001
-  - - 0.828984
-    - 0.562507
   - - 0.728574
     - 0.58915
+  - - 0.828984
+    - 0.562507
+  - - 0.680397
+    - 0.472001
+  - - 0.586784
+    - 0.493297
   notes: Líneas visibles en asfalto
 - space_id: C05
   camera_id: parking_005
@@ -429,14 +431,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.680397
-    - 0.472001
-  - - 0.769167
-    - 0.451806
-  - - 0.923608
-    - 0.537399
   - - 0.828984
     - 0.562507
+  - - 0.923608
+    - 0.537399
+  - - 0.769167
+    - 0.451806
+  - - 0.680397
+    - 0.472001
   notes: Líneas visibles en asfalto
 - space_id: C06
   camera_id: parking_005
@@ -446,15 +448,17 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.769167
-    - 0.451806
   - - 0.855072
     - 0.432264
-  - - 1.0
-    - 0.513246
+  - - 0.769167
+    - 0.451806
   - - 0.923608
     - 0.537399
-  notes: 'Ocupado por sedán gris #2; esquina derecha parcialmente cerca del borde
+  - - 1.0
+    - 0.517128
+  - - 1.0
+    - 0.50582
+  notes: 'Ocupado por sedán gris #2; recortado geométricamente en borde derecho del
     FOV'
 - space_id: D01
   camera_id: parking_005
@@ -464,14 +468,14 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.548581
-    - 0.842875
-  - - 0.688364
-    - 0.797706
-  - - 0.847583
-    - 0.934851
   - - 0.696846
     - 0.992266
+  - - 0.847583
+    - 0.934851
+  - - 0.688364
+    - 0.797706
+  - - 0.548581
+    - 0.842875
   notes: Cajón inferior izquierdo visible
 - space_id: D02
   camera_id: parking_005
@@ -481,16 +485,16 @@ spaces:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.688364
-    - 0.797706
-  - - 0.821112
-    - 0.754811
-  - - 0.989316
-    - 0.880866
   - - 0.847583
     - 0.934851
-  notes: 'Ocupado por sedán plateado #1; borde trasero próximo al límite inferior
-    del encuadre'
+  - - 0.989316
+    - 0.880866
+  - - 0.821112
+    - 0.754811
+  - - 0.688364
+    - 0.797706
+  notes: 'Ocupado por sedán plateado #1; recortado geométricamente en borde inferior
+    del FOV'
 zones:
 - zone_id: LANE_NORTH
   camera_id: parking_005
@@ -500,14 +504,14 @@ zones:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.086479
-    - 0.400753
-  - - 0.778447
-    - 0.278802
-  - - 0.889147
-    - 0.325675
   - - 0.153372
     - 0.470498
+  - - 0.889147
+    - 0.325675
+  - - 0.778447
+    - 0.278802
+  - - 0.086479
+    - 0.400753
 - zone_id: LANE_SOUTH
   camera_id: parking_005
   zone_type: driving_lane
@@ -516,14 +520,16 @@ zones:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.368384
-    - 0.694681
   - - 0.968796
     - 0.533767
-  - - 1.0
-    - 0.681617
+  - - 0.368384
+    - 0.694681
   - - 0.509316
     - 0.841623
+  - - 1.0
+    - 0.684964
+  - - 1.0
+    - 0.644436
 - zone_id: OBS_POLE
   camera_id: parking_005
   zone_type: obstacle
@@ -532,14 +538,14 @@ zones:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.654687
-    - 0.457073
-  - - 0.693092
-    - 0.448567
-  - - 0.7265
-    - 0.468101
   - - 0.687464
     - 0.477058
+  - - 0.7265
+    - 0.468101
+  - - 0.693092
+    - 0.448567
+  - - 0.654687
+    - 0.457073
 - zone_id: CURB_EAST_ISLAND
   camera_id: parking_005
   zone_type: sidewalk_curb
@@ -548,11 +554,13 @@ zones:
   - 1920
   - 1080
   polygon_normalized:
-  - - 0.873563
-    - 0.341588
   - - 0.926681
     - 0.330922
-  - - 1.0
-    - 0.379507
+  - - 0.873563
+    - 0.341588
   - - 0.988171
     - 0.391886
+  - - 1.0
+    - 0.389233
+  - - 1.0
+    - 0.36145

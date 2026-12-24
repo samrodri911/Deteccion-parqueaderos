@@ -16,9 +16,13 @@ from app.geometry.parking_space import (
     ParkingSpace,
     ProjectedVehicle,
     SpaceOrigin,
+    UnprojectableVehicle,
     ZoneType,
 )
 from app.geometry.spatial_analyzer import polygon_center
+
+TOP_BANNER_HEIGHT = 36
+BOTTOM_LEGEND_HEIGHT = 30
 
 _SPACE_PALETTE: tuple[tuple[int, int, int], ...] = (
     (60, 200, 90),
@@ -84,15 +88,90 @@ def _draw_bottom_legend(canvas: np.ndarray, text: str) -> None:
     )
 
 
+def _build_bar(
+    width: int,
+    height: int,
+    text: str,
+    text_color: tuple[int, int, int] = (255, 255, 255),
+    scale: float = 0.50,
+) -> np.ndarray:
+    """Crea una banda sólida independiente para encabezado o leyenda (sin tapar el mapa)."""
+    bar = np.full((height, width, 3), (22, 24, 28), dtype=np.uint8)
+    baseline_y = int(round((height + 10) / 2))
+    cv2.putText(
+        bar,
+        text,
+        (10, baseline_y),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        scale,
+        text_color,
+        1,
+        cv2.LINE_AA,
+    )
+    return bar
+
+
+def _draw_badge(
+    canvas: np.ndarray,
+    text: str,
+    origin: tuple[int, int],
+    color: tuple[int, int, int] = (255, 255, 255),
+    scale: float = 0.45,
+    bg_color: tuple[int, int, int] = (18, 20, 24),
+    bg_alpha: float = 0.72,
+    pad: int = 3,
+) -> None:
+    """Dibuja texto nítido sobre una cápsula oscura semitransparente (sin bordes duplicados)."""
+    h, w = canvas.shape[:2]
+    (tw, th), baseline = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 1)
+    x = max(pad, min(int(origin[0]), max(pad, w - tw - pad - 1)))
+    y = max(th + pad, min(int(origin[1]), max(th + pad, h - baseline - pad - 1)))
+
+    x1 = max(0, x - pad)
+    y1 = max(0, y - th - pad)
+    x2 = min(w, x + tw + pad)
+    y2 = min(h, y + baseline + pad)
+    if x2 > x1 and y2 > y1:
+        roi = canvas[y1:y2, x1:x2]
+        bg = np.full_like(roi, bg_color)
+        cv2.addWeighted(bg, bg_alpha, roi, 1.0 - bg_alpha, 0, dst=roi)
+    cv2.putText(
+        canvas,
+        text,
+        (x, y),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        scale,
+        color,
+        1,
+        cv2.LINE_AA,
+    )
+
+
 def _draw_label(
     canvas: np.ndarray,
     text: str,
     origin: tuple[int, int],
     color: tuple[int, int, int] = (255, 255, 255),
-    scale: float = 0.50,
+    scale: float = 0.46,
 ) -> None:
-    cv2.putText(canvas, text, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA)
-    cv2.putText(canvas, text, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
+    _draw_badge(canvas, text, origin, color=color, scale=scale)
+
+
+def _bbox_iou(
+    box_a: tuple[float, float, float, float],
+    box_b: tuple[float, float, float, float],
+) -> float:
+    ax1, ay1, ax2, ay2 = box_a
+    bx1, by1, bx2, by2 = box_b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+    area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+    union = area_a + area_b - inter
+    return inter / union if union > 0.0 else 0.0
 
 
 def _draw_dashed_polygon(
@@ -185,6 +264,7 @@ def render_spaces_overlay(
     selected_space_id: str | None = None,
     zones: Sequence[GroundZone] | None = None,
     raw_detections: Sequence[VehicleDetection] | None = None,
+    show_contact_points: bool = False,
 ) -> np.ndarray:
     """Dibuja espacios (diferenciando observados y reconstruidos), zonas y vehículos."""
     canvas = image.copy()
@@ -261,14 +341,17 @@ def render_spaces_overlay(
                     scale=0.46,
                 )
 
-    # 3. Detecciones YOLO crudas (opcional, para diferenciar Fase 2 de ByteTrack).
+    # 3. Detecciones YOLO crudas no emparejadas con un vehículo seguido (evita doble caja/etiqueta).
     if raw_detections:
+        tracked_boxes = [pv.original_bbox for pv in (projected_vehicles or ())]
         for det in raw_detections:
+            if tracked_boxes and max(_bbox_iou(det.bbox, tb) for tb in tracked_boxes) >= 0.5:
+                continue
             x1, y1, x2, y2 = (int(round(v)) for v in det.bbox)
             bx, by = (int(round(v)) for v in det.bottom_center)
             cv2.rectangle(canvas, (x1, y1), (x2, y2), (255, 190, 0), 1)
             cv2.circle(canvas, (bx, by), 4, (255, 190, 0), -1)
-            _draw_label(canvas, f"YOLO {det.confidence:.2f}", (x1, max(16, y1 - 4)), (255, 220, 120), scale=0.40)
+            _draw_badge(canvas, f"YOLO {det.confidence:.2f}", (x1, max(16, y1 - 5)), (255, 220, 120), scale=0.40)
 
     # 4. Vehículos seguidos / proyectados (ByteTrack).
     if projected_vehicles:
@@ -276,9 +359,22 @@ def render_spaces_overlay(
             bx, by = (int(round(v)) for v in pv.original_bottom_center)
             x1, y1, x2, y2 = (int(round(v)) for v in pv.original_bbox)
             cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 255, 255), 2)
-            cv2.circle(canvas, (bx, by), 6, (0, 0, 255), -1)
-            cv2.circle(canvas, (bx, by), 6, (255, 255, 255), 1)
-            _draw_label(canvas, f"#{pv.track_id} {pv.class_name}", (bx + 8, max(20, by - 4)), (0, 255, 255), scale=0.48)
+            if show_contact_points and pv.estimated_ground_contact_points:
+                for cp in pv.estimated_ground_contact_points:
+                    cx_i, cy_i = (int(round(v)) for v in cp.image_point)
+                    if cp.label == "bottom_center":
+                        continue
+                    cv2.circle(canvas, (cx_i, cy_i), 4, (255, 220, 80), -1, cv2.LINE_AA)
+                    cv2.circle(canvas, (cx_i, cy_i), 4, (20, 20, 20), 1, cv2.LINE_AA)
+            cv2.circle(canvas, (bx, by), 6, (0, 0, 255), -1, cv2.LINE_AA)
+            cv2.circle(canvas, (bx, by), 6, (255, 255, 255), 1, cv2.LINE_AA)
+            _draw_badge(
+                canvas,
+                f"#{pv.track_id} ({pv.confidence:.2f})",
+                (x1, max(18, y1 - 5)),
+                (0, 255, 255),
+                scale=0.44,
+            )
 
     if overlaps:
         summary = ", ".join(
@@ -288,10 +384,12 @@ def render_spaces_overlay(
         _draw_top_banner(canvas, f"ADVERTENCIA superposicion: {summary}", text_color=(80, 120, 255))
 
     if has_reconstructed:
-        _draw_bottom_legend(
-            canvas,
-            "Borde solido: observado | Borde discontinuo (*): reconstruido | Punto rojo: bottom_center",
-        )
+        legend = "Solido: observado | Discontinuo (*): reconstruido"
+        if projected_vehicles:
+            legend += " | Rojo: bottom_center"
+        if show_contact_points:
+            legend += " | Cian: contacto est."
+        _draw_bottom_legend(canvas, legend)
 
     return canvas
 
@@ -352,15 +450,13 @@ def render_schematic_top_down_view(
     zones: Sequence[GroundZone] | None = None,
     show_ids: bool = True,
     grid_step: int = 100,
+    unprojectable_vehicles: Sequence[UnprojectableVehicle] | None = None,
+    show_estimated_contacts: bool = True,
 ) -> np.ndarray:
     """Renderiza una vista superior puramente geométrica del suelo (sin deformar objetos 3D).
 
-    Diferencia explícitamente:
-        - Fuera del campo visual de la cámara (fondo oscuro).
-        - Superficie visible del suelo dentro del FOV (gris pizarra con rejilla).
-        - Zonas de circulación, obstáculos y áreas ambiguas (``GroundZone``).
-        - Espacios observados (trazo sólido) vs reconstruidos (trazo discontinuo).
-        - Posiciones de contacto de vehículos (``bottom_center`` proyectado al suelo).
+    El banner superior y la leyenda inferior se apilan **fuera** del área del mapa
+    para garantizar que ningún polígono o marcador cercano a los bordes se recorte.
     """
     transformer = PerspectiveTransformer(calibration)
     out_w, out_h = calibration.plane_spec.canvas_size
@@ -408,7 +504,14 @@ def render_schematic_top_down_view(
             if zone.label and len(z_px) >= 3:
                 cx, cy = polygon_center(z_px)
                 if 0.0 <= cx < out_w and 0.0 <= cy < out_h:
-                    _draw_label(canvas, zone.label, (int(round(cx)) - 26, int(round(cy))), (215, 215, 215), scale=0.40)
+                    (tw, _), _ = cv2.getTextSize(zone.label, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
+                    _draw_badge(
+                        canvas,
+                        zone.label,
+                        (int(round(cx - tw / 2)), int(round(cy)) + 4),
+                        (225, 225, 225),
+                        scale=0.42,
+                    )
 
     # Espacios de estacionamiento.
     s_overlay = canvas.copy()
@@ -439,15 +542,21 @@ def render_schematic_top_down_view(
             cx, cy = polygon_center(poly_px)
             if 0.0 <= cx < float(out_w) and 0.0 <= cy < float(out_h):
                 suffix = "*" if space.origin == SpaceOrigin.RECONSTRUCTED else ""
-                _draw_label(
+                label = f"{space.space_id}{suffix}"
+                (tw, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.44, 1)
+                # Desplazar ligeramente a la izquierda si se dibujan vehículos para evitar colisiones.
+                lx = int(round(cx - tw / 2))
+                if projected_vehicles:
+                    lx = max(6, int(round(cx - tw - 16))) if cx > out_w * 0.5 else lx
+                _draw_badge(
                     canvas,
-                    f"{space.space_id}{suffix}",
-                    (int(round(cx)) - 14, max(48, int(round(cy)) + 4)),
+                    label,
+                    (lx, int(round(cy)) + 4),
                     (255, 255, 255),
-                    scale=0.43,
+                    scale=0.44,
                 )
 
-    # Vehículos proyectados exclusivamente como marcadores 2D de contacto con el suelo.
+    # Vehículos proyectados como marcadores 2D de contacto con el suelo.
     out_of_view_count = 0
     if projected_vehicles:
         for pv in projected_vehicles:
@@ -457,13 +566,33 @@ def render_schematic_top_down_view(
             if not (0.0 <= cx < float(out_w) and 0.0 <= cy < float(out_h)):
                 out_of_view_count += 1
                 continue
+
+            if show_estimated_contacts and pv.estimated_ground_contact_points:
+                for cp in pv.estimated_ground_contact_points:
+                    px, py = transformer.plane_point_to_canvas(cp.plane_point, output_size=output_size)
+                    if 0.0 <= px < float(out_w) and 0.0 <= py < float(out_h):
+                        cv2.circle(canvas, (int(round(px)), int(round(py))), 4, (255, 220, 80), -1, cv2.LINE_AA)
+                if pv.estimated_contact_centroid_plane is not None:
+                    mx, my = transformer.plane_point_to_canvas(
+                        pv.estimated_contact_centroid_plane, output_size=output_size
+                    )
+                    if 0.0 <= mx < float(out_w) and 0.0 <= my < float(out_h):
+                        cv2.drawMarker(
+                            canvas,
+                            (int(round(mx)), int(round(my))),
+                            (255, 220, 80),
+                            markerType=cv2.MARKER_DIAMOND,
+                            markerSize=10,
+                            thickness=1,
+                        )
+
             pt_i = (int(round(cx)), int(round(cy)))
-            cv2.circle(canvas, pt_i, 11, (0, 0, 255), 2, cv2.LINE_AA)
+            cv2.circle(canvas, pt_i, 10, (0, 0, 255), 2, cv2.LINE_AA)
             cv2.circle(canvas, pt_i, 5, (0, 0, 255), -1, cv2.LINE_AA)
             cv2.circle(canvas, pt_i, 5, (255, 255, 255), 1, cv2.LINE_AA)
-            lx = min(max(6, pt_i[0] + 13), max(6, out_w - 72))
-            ly = min(max(48, pt_i[1] + 4), max(48, out_h - 34))
-            _draw_label(canvas, f"#{pv.track_id} {pv.class_name}", (lx, ly), (0, 255, 255), scale=0.46)
+            lx = min(max(6, pt_i[0] + 13), max(6, out_w - 86))
+            ly = min(max(18, pt_i[1] + 5), max(18, out_h - 8))
+            _draw_badge(canvas, f"#{pv.track_id} {pv.class_name}", (lx, ly), (0, 255, 255), scale=0.45)
 
     unit_label = (
         "unidades arbitrarias"
@@ -471,16 +600,23 @@ def render_schematic_top_down_view(
         else f"metros ({calibration.plane_spec.pixels_per_unit:.1f} px/m)"
     )
     extra = f" | fuera_vista={out_of_view_count}" if projected_vehicles is not None else ""
-    _draw_top_banner(
-        canvas,
+    if unprojectable_vehicles:
+        extra += f" | no_proyectables={len(unprojectable_vehicles)}"
+
+    top_bar = _build_bar(
+        out_w,
+        TOP_BANNER_HEIGHT,
         f"Esquema superior del suelo [{calibration.camera_id}] ({unit_label}) | "
         f"obs={observed_count} rec={reconstructed_count}{extra}",
+        scale=0.50,
     )
-    _draw_bottom_legend(
-        canvas,
-        "Solo plano del suelo (sin deformacion 3D) | Solido: observado | Trazos (*): reconstruido | Rojo: bottom_center",
-    )
-    return canvas
+    legend = "Solo plano del suelo (sin deformacion 3D) | Solido: observado | Trazos (*): reconstruido"
+    if projected_vehicles is not None:
+        legend += " | Rojo: bottom_center"
+        if show_estimated_contacts:
+            legend += " | Cian: contacto est."
+    bottom_bar = _build_bar(out_w, BOTTOM_LEGEND_HEIGHT, legend, text_color=(225, 225, 225), scale=0.44)
+    return np.vstack((top_bar, canvas, bottom_bar))
 
 
 def render_top_down_view(

@@ -115,3 +115,34 @@ Tras revisar los resultados de `outputs/phase3_1_audit/`, se amplió la cobertur
 6. **Diagnóstico Fase 2 vs Fase 3 de vehículos no seguidos (en frame 0):**
    - `parking_005`: auto azul parcial en borde derecho — detectado por YOLO (`conf=0.352`), filtrado por ByteTrack (`new_track_thresh=0.60`, **Fase 2**). El auto plateado `#1` sí era seguido pero antes quedaba recortado por `output_height=760` (**Fase 3**, corregido con `1090`).
    - `parking_006`: auto parcial inferior derecho (`conf=0.484` en f0) y camioneta lejana izquierda (`conf=0.332` en f0) — detectados por YOLO pero filtrados por ByteTrack (`new_track_thresh=0.60`, **Fase 2**); auto oscuro detrás de `#5` ocluido en f0 (**Fase 2**).
+
+---
+
+## 10. Validación geométrica final y preparación para Fase 4 (Subfase 3.3)
+
+### Problemas encontrados y causas raíz
+1. **Cajón vacío omitido y profundidad corta en `parking_006`:** se había omitido la línea blanca más cercana al primer plano (`y@660 = 655`), desplazando la numeración (`R01` quedaba sobre el Mustang `#4`) y truncando `x_curb = 980` antes del bordillo real (`~1080`).
+2. **Recorte de `R07*` y leyenda engañosa en esquema superior:** el banner/leyenda se dibujaban encima del mapa y la leyenda mencionaba `bottom_center` incluso en la vista de solo espacios.
+3. **Inclinación artificial de `C06*` en `parking_005`:** el clamping por vértice (`x = 1.0`) desplazaba el punto en lugar de recortar geométricamente la arista real.
+4. **Doble caja/etiqueta y texto duplicado en visualización:** el contorno negro grueso en etiquetas pequeñas producía sombras dobles, y `raw_detections` + `projected_vehicles` duplicaban cajas sobre vehículos ya seguidos.
+5. **Descarte silencioso de vehículos no proyectables:** `try_transform_vehicle()` devolvía `None` sin dejar registro explícito para el visualizador ni el reporte.
+
+### Correcciones implementadas
+- **Estimaciones de contacto con el suelo (`EstimatedContactPoint`):** `CoordinateMapper.transform_vehicle()` conserva `original_bottom_center` y `plane_position` por compatibilidad y añade 5 estimaciones ponderadas (`estimated_ground_contact_points`: `bottom_left_25`, `bottom_center`, `bottom_right_75`, `lower_band_left_35`, `lower_band_right_65`), su centroide ponderado `estimated_contact_centroid_plane` y `contact_projection_ratio`. Están documentadas explícitamente como **estimaciones derivadas del bbox 2D**, no como puntos de contacto físico comprobado, y **no** se usan para decidir ocupación.
+- **Trazabilidad de no proyectables (`VehicleProjectionBatch` / `UnprojectableVehicle`):** `CoordinateMapper.project_vehicles()` separa explícitamente los vehículos proyectables de los no proyectables con su motivo exacto.
+- **Evidencia geométrica complementaria (`contact_points_inside_ratio`):** `analyze_vehicle_relations()` reporta la fracción ponderada de estimaciones de contacto contenidas dentro de cada espacio.
+- **Recorte geométrico exacto (`clip_polygon_to_unit_square`):** usa Shapely (`intersection(box(0, 0, 1, 1))`) preservando rectas las líneas divisorias hasta el borde exacto del FOV (`B08`, `C06*`, `D01..D02` en `parking_005`).
+- **`parking_006` actualizado (`outputs/phase3_3_audit/`):** **11 espacios** (`5` observados, `6` reconstruidos): `L01..L03` (sin invadir andén), `R01` (cajón vacío real en primer plano derecho), `R02..R08` extendidos hasta `x_curb=1080` sin invadir la acera, con canvas `1220×880` (`margin_y=340`) y cero recortes.
+- **Visualización limpia (`geometry_viewer.py`):** cápsulas oscuras semitransparentes (`_draw_badge`), bandas superior/inferior apiladas **fuera** del mapa (`np.vstack`), leyenda contextual honesta, deduplicación por IoU entre `raw_detections` y `projected_vehicles`, y `show_contact_points=True`.
+
+### Resultados verificados (`outputs/phase3_3_audit/`)
+- **`parking_005` (`1920×1080`, `1140×1090` unidades arbitrarias):** `25` espacios (`20` obs, `5` rec), `4` zonas, `0` superposiciones, `21` bordes compartidos, `proj=3`, `unproj=0`. Relaciones: `#1 → D02` (`contact_ratio=0.789`, `D01: 0.211`), `#2 → C06` (`0.789`, `C05: 0.211`), `#3 → C02` (`1.0`).
+- **`parking_006` (`1214×640`, `1220×880` unidades arbitrarias):** `11` espacios (`5` obs, `6` rec), `3` zonas, `0` superposiciones, `9` bordes compartidos, `proj=5`, `unproj=0`. Relaciones: `#4 → R02` (`1.0`), `#1 → R03` (`1.0`), `#2 → R04` (`1.0`), `#5 → R05` (`1.0`), `#3 → R08` (`0.789`, `R07: 0.211`). `R01` y `R07` vacíos.
+
+### Evaluación de preparación para la Fase 4
+**La geometría de la Fase 3 está lista para comenzar la Fase 4 (motor de ocupación)**, siempre que el futuro algoritmo contemple explícitamente estas limitaciones:
+1. **Unidades arbitrarias:** no asumir distancias en metros sin referencias físicas medidas.
+2. **Error residual de homografía:** `parking_005` tiene deriva máxima de `32.29 px` en la extrapolación a fila `D` y `parking_006` tiene `~7 px` medios por comba transversal de la calle.
+3. **Vehículos diagonales y cajas 2D:** usar conjuntamente `plane_position`, `contact_points_inside_ratio`, `bbox_overlap_ratio` y estabilización temporal en lugar de depender de un único punto `bottom_center`.
+4. **Origen de polígonos y zonas:** diferenciar espacios `observed` de `reconstructed` y no ignorar zonas de `obstacle` / `ambiguous_area` ni oclusiones de la Fase 2.
+5. **Vehículos no proyectables:** tratar `UnprojectableVehicle` como falta de evidencia geométrica, nunca como espacio `FREE`.

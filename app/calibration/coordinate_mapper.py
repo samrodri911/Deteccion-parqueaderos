@@ -7,12 +7,38 @@ import numpy as np
 
 from app.calibration.calibration_models import CameraCalibration
 from app.common.exceptions import CalibrationError
-from app.geometry.parking_space import ProjectedVehicle
+from app.geometry.parking_space import (
+    EstimatedContactPoint,
+    ProjectedVehicle,
+    UnprojectableVehicle,
+    VehicleProjectionBatch,
+)
 from app.tracking.tracking_models import TrackedVehicle
 
 logger = logging.getLogger(__name__)
 
 _HOMOGENEOUS_W_EPS = 1e-9
+
+
+def _build_estimated_contact_candidates(
+    bbox: tuple[float, float, float, float],
+) -> list[tuple[str, str, tuple[float, float], float]]:
+    """Genera 5 estimaciones de contacto con el suelo a partir del bounding box 2D.
+
+    Incluye 3 muestras sobre el borde inferior (25%, 50%, 75%) y 2 muestras
+    ligeramente retraídas en la banda inferior (12% de altura) con pesos de
+    fiabilidad relativos.
+    """
+    x1, y1, x2, y2 = bbox
+    w = x2 - x1
+    h = y2 - y1
+    return [
+        ("bottom_left_25", "bbox_bottom_edge", (x1 + 0.25 * w, y2), 0.8),
+        ("bottom_center", "bbox_bottom_edge", (x1 + 0.50 * w, y2), 1.0),
+        ("bottom_right_75", "bbox_bottom_edge", (x1 + 0.75 * w, y2), 0.8),
+        ("lower_band_left_35", "bbox_lower_inset", (x1 + 0.35 * w, y2 - 0.12 * h), 0.6),
+        ("lower_band_right_65", "bbox_lower_inset", (x1 + 0.65 * w, y2 - 0.12 * h), 0.6),
+    ]
 
 
 def _as_points_array(points: Sequence[tuple[float, float]]) -> np.ndarray:
@@ -218,6 +244,39 @@ class CoordinateMapper:
             and 0.0 <= plane_pt[1] <= float(spec.output_height)
         )
 
+        # Estimaciones adicionales de contacto con el suelo (no son contacto físico comprobado).
+        candidates = _build_estimated_contact_candidates(vehicle.bbox)
+        h_mat = self._get_forward_matrix(vehicle.frame_resolution)
+        est_points: list[EstimatedContactPoint] = []
+        for label, region, img_pt, weight in candidates:
+            try:
+                proj_pt = _apply_homography(h_mat, _as_points_array([img_pt]))[0]
+            except CalibrationError:
+                continue
+            pt_in_bounds = (
+                0.0 <= proj_pt[0] <= float(spec.output_width)
+                and 0.0 <= proj_pt[1] <= float(spec.output_height)
+            )
+            est_points.append(
+                EstimatedContactPoint(
+                    label=label,
+                    source_region=region,
+                    image_point=img_pt,
+                    plane_point=proj_pt,
+                    weight=weight,
+                    within_plane_bounds=pt_in_bounds,
+                )
+            )
+
+        projection_ratio = len(est_points) / float(len(candidates)) if candidates else 1.0
+        if est_points:
+            total_w = sum(p.weight for p in est_points)
+            centroid_x = sum(p.plane_point[0] * p.weight for p in est_points) / total_w
+            centroid_y = sum(p.plane_point[1] * p.weight for p in est_points) / total_w
+            contact_centroid: tuple[float, float] | None = (float(centroid_x), float(centroid_y))
+        else:
+            contact_centroid = plane_pt
+
         return ProjectedVehicle(
             track_id=vehicle.track_id,
             camera_id=vehicle.camera_id,
@@ -232,6 +291,63 @@ class CoordinateMapper:
             plane_position=plane_pt,
             plane_unit=spec.unit,
             within_plane_bounds=within_bounds,
+            estimated_ground_contact_points=tuple(est_points),
+            estimated_contact_centroid_plane=contact_centroid,
+            contact_projection_ratio=projection_ratio,
+        )
+
+    def project_vehicles(self, vehicles: Sequence[TrackedVehicle]) -> VehicleProjectionBatch:
+        """Proyecta un lote de vehículos registrando explícitamente los no proyectables.
+
+        Los errores de configuración (calibración inválida, ``camera_id`` incompatible
+        o resolución inválida) siguen lanzando ``CalibrationError``.
+        """
+        if not self.calibration.is_valid:
+            raise CalibrationError(
+                f"[{self.calibration.camera_id}] No se pueden proyectar vehículos con calibración inválida."
+            )
+
+        projected: list[ProjectedVehicle] = []
+        unprojectable: list[UnprojectableVehicle] = []
+
+        for vehicle in vehicles:
+            if vehicle.camera_id != self.calibration.camera_id:
+                raise CalibrationError(
+                    f"camera_id incompatible: vehículo='{vehicle.camera_id}', "
+                    f"calibración='{self.calibration.camera_id}'."
+                )
+            cur_w, cur_h = vehicle.frame_resolution
+            if cur_w <= 0 or cur_h <= 0:
+                raise CalibrationError(
+                    f"[{vehicle.camera_id}] frame_resolution inválida en TrackedVehicle: {vehicle.frame_resolution}."
+                )
+            try:
+                projected.append(self.transform_vehicle(vehicle))
+            except CalibrationError as exc:
+                logger.debug(
+                    "Vehículo no proyectable sobre el plano | camera_id=%s | track_id=%d | motivo=%s",
+                    vehicle.camera_id,
+                    vehicle.track_id,
+                    exc,
+                )
+                unprojectable.append(
+                    UnprojectableVehicle(
+                        track_id=vehicle.track_id,
+                        camera_id=vehicle.camera_id,
+                        frame_id=vehicle.frame_id,
+                        timestamp=vehicle.timestamp,
+                        class_id=vehicle.class_id,
+                        class_name=vehicle.class_name,
+                        confidence=vehicle.confidence,
+                        frame_resolution=vehicle.frame_resolution,
+                        original_bbox=vehicle.bbox,
+                        reason=str(exc),
+                    )
+                )
+
+        return VehicleProjectionBatch(
+            projected=tuple(projected),
+            unprojectable=tuple(unprojectable),
         )
 
     def try_transform_vehicle(self, vehicle: TrackedVehicle) -> ProjectedVehicle | None:
