@@ -1,0 +1,36 @@
+# Entorno virtual
+.venv/
+venv/
+env/
+
+# Python cache y artefactos
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secretos y configuración local
+.env
+.env.local
+
+# Modelos descargados y salidas de evaluación
+models/*.pt
+models/*.onnx
+outputs/
+
+# Videos y datasets locales (no subir al repositorio)
+videos parking/
+data/videos/*
+!data/videos/.gitkeep
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Sistema operativo / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

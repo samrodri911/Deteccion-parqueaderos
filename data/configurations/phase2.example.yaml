@@ -1,0 +1,56 @@
+# Configuración completa de ejemplo — Fase 2 (Captura + Detección YOLO + ByteTrack).
+# Las credenciales RTSP sensibles deben definirse en `.env` como ${NOMBRE_VARIABLE}.
+#
+# Nota sobre licencia: `ultralytics` y los pesos oficiales YOLO11/YOLO26 están bajo
+# licencia dual AGPL-3.0 / comercial. Revisar docs/architecture/phase2_decisions.md.
+
+log_level: INFO
+
+processing:
+  resize_width: null           # null conserva resolución original (YOLO reescala a imgsz internamente)
+  resize_height: null
+  keep_aspect_ratio: true
+  color_space: bgr             # bgr | rgb | gray
+  gaussian_blur_kernel: null
+  brightness_beta: 0.0
+  contrast_alpha: 1.0
+
+detection:
+  model_path: "models/yolo11s.pt"   # Alternativas: models/yolo26n.pt (CPU), models/yolo26s.pt
+  confidence_threshold: 0.25
+  iou_threshold: 0.45
+  imgsz: 640
+  device: auto                      # auto | cuda | cuda:0 | cpu
+  allowed_classes: [2, 3, 5, 7]     # COCO: car=2, motorcycle=3, bus=5, truck=7
+  inference_interval: 1             # Ejecutar YOLO cada N fotogramas leídos
+
+tracking:
+  track_high_thresh: 0.50
+  track_low_thresh: 0.10
+  new_track_thresh: 0.60
+  match_thresh: 0.80
+  track_buffer: 30                  # Equivalente a 30 frames @ 30 FPS (~1.0 s)
+  frame_rate: 30.0                  # Se recalcula desde FPS efectivo cuando se usa el CLI
+  fuse_score: true
+
+visualization:
+  show_boxes: true
+  show_labels: true
+  show_confidence: true
+  show_track_id: true
+  show_center: true
+  show_bottom_center: true
+  show_hud: true
+  color_by: track_id                # track_id | class
+
+cameras:
+  - camera_id: cam_video_01
+    name: "Video comercial en ángulo"
+    source_type: video_file
+    source: "videos parking/videos parking/parking_006.mp4"
+    frame_step: 1
+    target_fps: null
+    pace_sleep: false
+    use_grab_skip: true
+    max_reconnect_attempts: 3
+    reconnect_delay_seconds: 1.0

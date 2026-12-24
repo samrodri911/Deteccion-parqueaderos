@@ -1,0 +1,50 @@
+# Configuración general de la Fase 1 (Captura y procesamiento con OpenCV).
+# Las credenciales o URLs RTSP sensibles deben definirse en `.env` y referenciarse
+# con la sintaxis ${NOMBRE_VARIABLE}.
+
+log_level: INFO
+
+# Parámetros opcionales del pipeline de preprocesamiento.
+# Si no se especifican transformaciones, el fotograma procesado conserva el
+# tamaño y color BGR originales (como copia independiente en memoria).
+processing:
+  resize_width: 1280
+  resize_height: null          # null conserva relación de aspecto con respecto al ancho
+  keep_aspect_ratio: true
+  color_space: bgr             # bgr | rgb | gray
+  gaussian_blur_kernel: null   # null desactiva el filtro; o entero impar >= 3 (ej. 3, 5)
+  brightness_beta: 0.0         # 0.0 no modifica brillo
+  contrast_alpha: 1.0          # 1.0 no modifica contraste
+
+# Lista de fuentes de video independientes.
+cameras:
+  - camera_id: cam_video_01
+    name: "Video local de prueba"
+    source_type: video_file    # video_file | webcam | rtsp
+    source: "videos parking/videos parking/parking_006.mp4"
+    frame_step: 1              # Muestreo por índice: 1 = todos, N = 1 de cada N
+    target_fps: null           # Límite temporal opcional (null = sin límite)
+    pace_sleep: false          # false = descarta frames tempranos; true = espera con sleep
+    use_grab_skip: true        # true = usa cap.grab() al omitir frames por frame_step
+    max_reconnect_attempts: 3
+    reconnect_delay_seconds: 1.0
+
+  # Ejemplo de webcam local:
+  # - camera_id: cam_webcam_01
+  #   name: "Webcam de laboratorio"
+  #   source_type: webcam
+  #   source: 0
+  #   frame_step: 1
+  #   target_fps: 15
+  #   pace_sleep: false
+
+  # Ejemplo de cámara IP RTSP (credenciales en `.env`):
+  # - camera_id: cam_rtsp_entrada
+  #   name: "Cámara IP Entrada"
+  #   source_type: rtsp
+  #   source: "${CAM_ENTRADA_RTSP_URL}"
+  #   frame_step: 1
+  #   target_fps: 10
+  #   pace_sleep: false
+  #   max_reconnect_attempts: 5
+  #   reconnect_delay_seconds: 2.0

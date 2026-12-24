@@ -1,0 +1,19 @@
+# Dependencias de producción — Fases 1 y 2
+# Nota CUDA: instalar torch/torchvision con wheel CUDA en GPU NVIDIA (ejemplo RTX 3060):
+#   pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu126
+# Nota licencia: `ultralytics` y sus pesos oficiales usan licencia dual AGPL-3.0 / comercial.
+
+# Fase 1 — Captura y procesamiento con OpenCV
+opencv-python==5.1.0.95   # Captura de video, transformaciones básicas y visualización de depuración
+numpy==2.4.6              # Representación matricial de imágenes y operaciones numéricas
+PyYAML==6.0.5             # Carga de configuración general desde archivos YAML
+python-dotenv==1.2.4      # Carga de credenciales y secretos desde archivos .env
+
+# Fase 2 — Detección de vehículos (YOLO) y seguimiento (ByteTrack)
+torch==2.14.1+cu126       # Backend de inferencia GPU/CPU para Ultralytics YOLO
+torchvision==0.29.1+cu126 # Utilidades de visión requeridas por Ultralytics/PyTorch
+ultralytics==8.4.251      # Detección YOLO (yolo11/yolo26) e integración BYTETracker (AGPL-3.0)
+lap==0.5.14               # Solver de asignación lineal requerido por BYTETracker (evita autoinstalación)
+
+# Fase 3 — Geometría de espacios y validación espacial
+shapely==2.2.0            # Polígonos, validación de autointersecciones, áreas, distancias y superposiciones

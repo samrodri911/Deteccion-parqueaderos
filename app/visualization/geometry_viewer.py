@@ -1,0 +1,566 @@
+"""Visualización desacoplada de polígonos, zonas, calibración y vista superior (Fase 3 / 3.2)."""
+
+from collections.abc import Sequence
+import math
+
+import cv2
+import numpy as np
+
+from app.calibration.calibration_models import CameraCalibration
+from app.calibration.coordinate_mapper import CoordinateMapper, normalized_to_pixels
+from app.calibration.perspective_transform import PerspectiveTransformer
+from app.detection.detection_models import VehicleDetection
+from app.geometry.parking_space import (
+    GroundZone,
+    OverlapWarning,
+    ParkingSpace,
+    ProjectedVehicle,
+    SpaceOrigin,
+    ZoneType,
+)
+from app.geometry.spatial_analyzer import polygon_center
+
+_SPACE_PALETTE: tuple[tuple[int, int, int], ...] = (
+    (60, 200, 90),
+    (255, 170, 30),
+    (200, 120, 255),
+    (0, 210, 255),
+    (255, 220, 40),
+    (120, 180, 255),
+)
+_RECONSTRUCTED_COLOR = (0, 165, 255)  # Naranja claro para distinguir inferidos
+_OVERLAP_COLOR = (0, 60, 255)
+_DISABLED_COLOR = (130, 130, 130)
+_SELECTED_COLOR = (255, 255, 0)
+
+_ZONE_COLORS: dict[ZoneType, tuple[int, int, int]] = {
+    ZoneType.DRIVING_LANE: (110, 110, 110),
+    ZoneType.SIDEWALK_CURB: (160, 150, 130),
+    ZoneType.OBSTACLE: (40, 40, 220),
+    ZoneType.AMBIGUOUS_AREA: (60, 200, 255),
+}
+
+
+def _draw_top_banner(
+    canvas: np.ndarray,
+    text: str,
+    text_color: tuple[int, int, int] = (255, 255, 255),
+    banner_h: int = 34,
+) -> None:
+    """Dibuja una banda superior oscura semitransparente con texto legible."""
+    h, w = canvas.shape[:2]
+    bh = min(banner_h, h)
+    roi = canvas[0:bh, 0:w]
+    dark = np.zeros_like(roi)
+    cv2.addWeighted(dark, 0.72, roi, 0.28, 0, dst=roi)
+    cv2.putText(
+        canvas,
+        text,
+        (10, 22),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.52,
+        text_color,
+        1,
+        cv2.LINE_AA,
+    )
+
+
+def _draw_bottom_legend(canvas: np.ndarray, text: str) -> None:
+    """Dibuja una leyenda compacta en la parte inferior."""
+    h, w = canvas.shape[:2]
+    bh = min(28, h)
+    roi = canvas[h - bh : h, 0:w]
+    dark = np.zeros_like(roi)
+    cv2.addWeighted(dark, 0.72, roi, 0.28, 0, dst=roi)
+    cv2.putText(
+        canvas,
+        text,
+        (10, h - 9),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.46,
+        (230, 230, 230),
+        1,
+        cv2.LINE_AA,
+    )
+
+
+def _draw_label(
+    canvas: np.ndarray,
+    text: str,
+    origin: tuple[int, int],
+    color: tuple[int, int, int] = (255, 255, 255),
+    scale: float = 0.50,
+) -> None:
+    cv2.putText(canvas, text, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA)
+    cv2.putText(canvas, text, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
+
+
+def _draw_dashed_polygon(
+    canvas: np.ndarray,
+    points: Sequence[tuple[float, float]],
+    color: tuple[int, int, int],
+    thickness: int = 2,
+    dash_px: float = 10.0,
+    gap_px: float = 6.0,
+) -> None:
+    """Dibuja un polígono cerrado con trazos discontinuos para espacios reconstruidos."""
+    n = len(points)
+    if n < 2:
+        return
+    step = dash_px + gap_px
+    for i in range(n):
+        p0 = points[i]
+        p1 = points[(i + 1) % n]
+        dx = p1[0] - p0[0]
+        dy = p1[1] - p0[1]
+        length = math.hypot(dx, dy)
+        if length <= 1e-3:
+            continue
+        ux, uy = dx / length, dy / length
+        dist = 0.0
+        while dist < length:
+            end = min(length, dist + dash_px)
+            a = (int(round(p0[0] + ux * dist)), int(round(p0[1] + uy * dist)))
+            b = (int(round(p0[0] + ux * end)), int(round(p0[1] + uy * end)))
+            cv2.line(canvas, a, b, color, thickness, cv2.LINE_AA)
+            dist += step
+
+
+def _space_color(
+    space: ParkingSpace,
+    idx: int,
+    overlapping_ids: set[str],
+) -> tuple[int, int, int]:
+    if not space.enabled:
+        return _DISABLED_COLOR
+    if space.space_id in overlapping_ids:
+        return _OVERLAP_COLOR
+    if space.origin == SpaceOrigin.RECONSTRUCTED:
+        return _RECONSTRUCTED_COLOR
+    return _SPACE_PALETTE[idx % len(_SPACE_PALETTE)]
+
+
+def _compute_ground_fov_polygon_plane(
+    mapper: CoordinateMapper,
+    samples_per_edge: int = 32,
+) -> list[tuple[float, float]]:
+    """Proyecta los bordes visibles del fotograma bajo el horizonte al plano de referencia."""
+    w, h = mapper.calibration.reference_resolution
+    edge_points: list[tuple[float, float]] = []
+    for i in range(samples_per_edge):
+        t = i / float(samples_per_edge)
+        edge_points.append((t * w, 0.0))
+    for i in range(samples_per_edge):
+        t = i / float(samples_per_edge)
+        edge_points.append((float(w), t * h))
+    for i in range(samples_per_edge):
+        t = i / float(samples_per_edge)
+        edge_points.append(((1.0 - t) * w, float(h)))
+    for i in range(samples_per_edge):
+        t = i / float(samples_per_edge)
+        edge_points.append((0.0, (1.0 - t) * h))
+
+    # Filtrar puntos por debajo de la línea de horizonte (w > 1e-3).
+    h_mat = mapper.calibration.homography_matrix
+    assert h_mat is not None
+    fov_plane: list[tuple[float, float]] = []
+    for px, py in edge_points:
+        vec = h_mat @ np.array([px, py, 1.0], dtype=np.float64)
+        if np.isfinite(vec).all() and vec[2] > 1e-3:
+            xp = float(vec[0] / vec[2])
+            yp = float(vec[1] / vec[2])
+            if math.isfinite(xp) and math.isfinite(yp):
+                fov_plane.append((xp, yp))
+    return fov_plane
+
+
+def render_spaces_overlay(
+    image: np.ndarray,
+    spaces: Sequence[ParkingSpace],
+    projected_vehicles: Sequence[ProjectedVehicle] | None = None,
+    overlaps: Sequence[OverlapWarning] | None = None,
+    show_ids: bool = True,
+    show_centers: bool = True,
+    alpha: float = 0.25,
+    selected_space_id: str | None = None,
+    zones: Sequence[GroundZone] | None = None,
+    raw_detections: Sequence[VehicleDetection] | None = None,
+) -> np.ndarray:
+    """Dibuja espacios (diferenciando observados y reconstruidos), zonas y vehículos."""
+    canvas = image.copy()
+    height, width = canvas.shape[:2]
+    overlay = canvas.copy()
+
+    overlapping_ids: set[str] = set()
+    if overlaps:
+        for ov in overlaps:
+            overlapping_ids.add(ov.space_id_a)
+            overlapping_ids.add(ov.space_id_b)
+
+    # 1. Zonas contextuales discretas (obstáculos, áreas ambiguas, carriles).
+    zone_render_data: list[tuple[GroundZone, np.ndarray, list[tuple[float, float]], tuple[int, int, int]]] = []
+    if zones:
+        for zone in zones:
+            if zone.zone_type == ZoneType.DRIVING_LANE:
+                continue  # Mantener la imagen original limpia; los carriles se resaltan en vista esquemática.
+            z_color = _ZONE_COLORS.get(zone.zone_type, (180, 180, 180))
+            z_px = zone.to_pixel_polygon((width, height))
+            z_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in z_px], dtype=np.int32)
+            cv2.fillPoly(overlay, [z_arr], z_color)
+            zone_render_data.append((zone, z_arr, z_px, z_color))
+
+    # 2. Relleno de espacios.
+    space_render_data: list[tuple[ParkingSpace, np.ndarray, list[tuple[float, float]], tuple[int, int, int]]] = []
+    for idx, space in enumerate(spaces):
+        color = _space_color(space, idx, overlapping_ids)
+        px_pts = space.to_pixel_polygon((width, height))
+        pts_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in px_pts], dtype=np.int32)
+        cv2.fillPoly(overlay, [pts_arr], color)
+        space_render_data.append((space, pts_arr, px_pts, color))
+
+    # Mezclar solo rellenos antes de dibujar bordes y etiquetas nítidos.
+    cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, dst=canvas)
+
+    for zone, _z_arr, z_px, z_color in zone_render_data:
+        _draw_dashed_polygon(canvas, z_px, z_color, thickness=2, dash_px=6.0, gap_px=5.0)
+        if zone.label and len(z_px) >= 3:
+            cx, cy = polygon_center(z_px)
+            _draw_label(canvas, zone.label, (int(round(cx)) - 22, int(round(cy))), z_color, scale=0.44)
+
+    has_reconstructed = False
+    for space, pts_arr, px_pts, color in space_render_data:
+        is_selected = selected_space_id is not None and space.space_id == selected_space_id
+        border_color = _SELECTED_COLOR if is_selected else color
+        thickness = 3 if is_selected else 2
+        if space.origin == SpaceOrigin.RECONSTRUCTED and not is_selected:
+            has_reconstructed = True
+            _draw_dashed_polygon(canvas, px_pts, border_color, thickness=thickness)
+        else:
+            cv2.polylines(canvas, [pts_arr], isClosed=True, color=border_color, thickness=thickness, lineType=cv2.LINE_AA)
+
+        if is_selected:
+            for v_idx, (vx, vy) in enumerate(px_pts, start=1):
+                vi = (int(round(vx)), int(round(vy)))
+                cv2.circle(canvas, vi, 5, _SELECTED_COLOR, -1)
+                _draw_label(canvas, str(v_idx), (vi[0] + 5, max(14, vi[1] - 4)), _SELECTED_COLOR, scale=0.45)
+
+        if show_centers or show_ids:
+            cx, cy = polygon_center(px_pts)
+            ci = (int(round(cx)), int(round(cy)))
+            if show_centers:
+                cv2.circle(canvas, ci, 3, border_color, -1)
+            if show_ids:
+                suffix = "*" if space.origin == SpaceOrigin.RECONSTRUCTED else ""
+                if not space.enabled:
+                    suffix += " (off)"
+                _draw_label(
+                    canvas,
+                    f"{space.space_id}{suffix}",
+                    (ci[0] - 16, max(18, ci[1] - 4)),
+                    (255, 255, 255),
+                    scale=0.46,
+                )
+
+    # 3. Detecciones YOLO crudas (opcional, para diferenciar Fase 2 de ByteTrack).
+    if raw_detections:
+        for det in raw_detections:
+            x1, y1, x2, y2 = (int(round(v)) for v in det.bbox)
+            bx, by = (int(round(v)) for v in det.bottom_center)
+            cv2.rectangle(canvas, (x1, y1), (x2, y2), (255, 190, 0), 1)
+            cv2.circle(canvas, (bx, by), 4, (255, 190, 0), -1)
+            _draw_label(canvas, f"YOLO {det.confidence:.2f}", (x1, max(16, y1 - 4)), (255, 220, 120), scale=0.40)
+
+    # 4. Vehículos seguidos / proyectados (ByteTrack).
+    if projected_vehicles:
+        for pv in projected_vehicles:
+            bx, by = (int(round(v)) for v in pv.original_bottom_center)
+            x1, y1, x2, y2 = (int(round(v)) for v in pv.original_bbox)
+            cv2.rectangle(canvas, (x1, y1), (x2, y2), (0, 255, 255), 2)
+            cv2.circle(canvas, (bx, by), 6, (0, 0, 255), -1)
+            cv2.circle(canvas, (bx, by), 6, (255, 255, 255), 1)
+            _draw_label(canvas, f"#{pv.track_id} {pv.class_name}", (bx + 8, max(20, by - 4)), (0, 255, 255), scale=0.48)
+
+    if overlaps:
+        summary = ", ".join(
+            f"{ov.space_id_a}-{ov.space_id_b} ({ov.overlap_pct_a:.1f}%/{ov.overlap_pct_b:.1f}%)"
+            for ov in overlaps[:3]
+        )
+        _draw_top_banner(canvas, f"ADVERTENCIA superposicion: {summary}", text_color=(80, 120, 255))
+
+    if has_reconstructed:
+        _draw_bottom_legend(
+            canvas,
+            "Borde solido: observado | Borde discontinuo (*): reconstruido | Punto rojo: bottom_center",
+        )
+
+    return canvas
+
+
+def render_calibration_points(
+    image: np.ndarray,
+    calibration: CameraCalibration,
+) -> np.ndarray:
+    """Visualiza puntos de calibración del suelo y puntos de validación independientes."""
+    canvas = image.copy()
+    height, width = canvas.shape[:2]
+    res = (width, height)
+
+    cal_px = normalized_to_pixels(calibration.image_points_normalized, res)
+    if len(cal_px) >= 3:
+        pts_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in cal_px], dtype=np.int32)
+        overlay = canvas.copy()
+        cv2.fillPoly(overlay, [pts_arr], (255, 0, 255))
+        cv2.addWeighted(overlay, 0.14, canvas, 0.86, 0, dst=canvas)
+        cv2.polylines(canvas, [pts_arr], isClosed=True, color=(255, 0, 255), thickness=2, lineType=cv2.LINE_AA)
+
+    for idx, (px, py) in enumerate(cal_px, start=1):
+        pt = (int(round(px)), int(round(py)))
+        cv2.circle(canvas, pt, 7, (255, 0, 255), -1)
+        cv2.circle(canvas, pt, 7, (255, 255, 255), 1)
+        _draw_label(canvas, f"P{idx} ({int(round(px))},{int(round(py))})", (pt[0] + 10, max(42, pt[1] - 6)), (255, 160, 255), scale=0.46)
+
+    if calibration.validation_image_points_normalized and calibration.validation_plane_points and calibration.is_valid:
+        mapper = CoordinateMapper(calibration)
+        val_px = normalized_to_pixels(calibration.validation_image_points_normalized, res)
+        reproj_px = mapper.plane_to_image(calibration.validation_plane_points, frame_resolution=res)
+        for idx, ((vx, vy), (rx, ry)) in enumerate(zip(val_px, reproj_px), start=1):
+            err_px = float(np.hypot(rx - vx, ry - vy))
+            vpt = (int(round(vx)), int(round(vy)))
+            rpt = (int(round(rx)), int(round(ry)))
+            cv2.circle(canvas, vpt, 7, (0, 255, 0), 2)
+            cv2.drawMarker(canvas, rpt, (0, 180, 255), markerType=cv2.MARKER_CROSS, markerSize=14, thickness=2)
+            cv2.line(canvas, vpt, rpt, (0, 180, 255), 1, cv2.LINE_AA)
+            _draw_label(canvas, f"V{idx} {err_px:.1f}px", (vpt[0] + 8, min(height - 10, vpt[1] + 16)), (0, 255, 120), scale=0.43)
+
+    val_info = (
+        f"val_img_max={calibration.validation_error_image_max:.2f}px (mean={calibration.validation_error_image_mean:.2f}px)"
+        if calibration.validation_error_image_max is not None and calibration.validation_error_image_mean is not None
+        else "sin puntos de validacion independientes"
+    )
+    cond_info = f"cond={calibration.condition_number:.2e}" if calibration.condition_number is not None else "cond=N/A"
+    _draw_top_banner(
+        canvas,
+        f"Calibracion [{calibration.camera_id}] | {len(cal_px)} pts suelo | {cond_info} | {val_info}",
+    )
+    return canvas
+
+
+def render_schematic_top_down_view(
+    calibration: CameraCalibration,
+    spaces: Sequence[ParkingSpace],
+    projected_vehicles: Sequence[ProjectedVehicle] | None = None,
+    zones: Sequence[GroundZone] | None = None,
+    show_ids: bool = True,
+    grid_step: int = 100,
+) -> np.ndarray:
+    """Renderiza una vista superior puramente geométrica del suelo (sin deformar objetos 3D).
+
+    Diferencia explícitamente:
+        - Fuera del campo visual de la cámara (fondo oscuro).
+        - Superficie visible del suelo dentro del FOV (gris pizarra con rejilla).
+        - Zonas de circulación, obstáculos y áreas ambiguas (``GroundZone``).
+        - Espacios observados (trazo sólido) vs reconstruidos (trazo discontinuo).
+        - Posiciones de contacto de vehículos (``bottom_center`` proyectado al suelo).
+    """
+    transformer = PerspectiveTransformer(calibration)
+    out_w, out_h = calibration.plane_spec.canvas_size
+    output_size = (out_w, out_h)
+
+    # Fondo neutro: fuera del FOV de la cámara.
+    canvas = np.full((out_h, out_w, 3), (36, 38, 42), dtype=np.uint8)
+
+    # Polígono del campo visual de la cámara sobre el plano del suelo.
+    fov_plane = _compute_ground_fov_polygon_plane(transformer.mapper)
+    if len(fov_plane) >= 3:
+        fov_canvas = [transformer.plane_point_to_canvas(p, output_size) for p in fov_plane]
+        fov_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in fov_canvas], dtype=np.int32)
+        cv2.fillPoly(canvas, [fov_arr], (66, 70, 76))
+        cv2.polylines(canvas, [fov_arr], isClosed=True, color=(120, 128, 138), thickness=2, lineType=cv2.LINE_AA)
+
+    # Rejilla sutil en unidades del plano de referencia.
+    if grid_step > 0:
+        px_step = max(20, int(round(grid_step * calibration.plane_spec.pixels_per_unit)))
+        for gx in range(0, out_w, px_step):
+            cv2.line(canvas, (gx, 0), (gx, out_h), (82, 86, 92), 1)
+        for gy in range(0, out_h, px_step):
+            cv2.line(canvas, (0, gy), (out_w, gy), (82, 86, 92), 1)
+
+    # Zonas contextuales del suelo (carriles, bordillos, obstáculos, ambiguas).
+    if zones:
+        z_overlay = canvas.copy()
+        z_data = []
+        for zone in zones:
+            if zone.camera_id != calibration.camera_id:
+                continue
+            z_color = _ZONE_COLORS.get(zone.zone_type, (120, 120, 120))
+            z_px = transformer.project_polygon_to_canvas(
+                zone.polygon_normalized, output_size=output_size, camera_id=zone.camera_id
+            )
+            z_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in z_px], dtype=np.int32)
+            cv2.fillPoly(z_overlay, [z_arr], z_color)
+            z_data.append((zone, z_arr, z_px, z_color))
+        cv2.addWeighted(z_overlay, 0.35, canvas, 0.65, 0, dst=canvas)
+        for zone, z_arr, z_px, z_color in z_data:
+            if zone.zone_type in (ZoneType.OBSTACLE, ZoneType.AMBIGUOUS_AREA):
+                _draw_dashed_polygon(canvas, z_px, z_color, thickness=2, dash_px=6.0, gap_px=4.0)
+            else:
+                cv2.polylines(canvas, [z_arr], isClosed=True, color=z_color, thickness=1, lineType=cv2.LINE_AA)
+            if zone.label and len(z_px) >= 3:
+                cx, cy = polygon_center(z_px)
+                if 0.0 <= cx < out_w and 0.0 <= cy < out_h:
+                    _draw_label(canvas, zone.label, (int(round(cx)) - 26, int(round(cy))), (215, 215, 215), scale=0.40)
+
+    # Espacios de estacionamiento.
+    s_overlay = canvas.copy()
+    s_data = []
+    for idx, space in enumerate(spaces):
+        if space.camera_id != calibration.camera_id:
+            continue
+        color = _space_color(space, idx, set())
+        poly_px = transformer.project_polygon_to_canvas(
+            space.polygon_normalized, output_size=output_size, camera_id=space.camera_id
+        )
+        pts_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in poly_px], dtype=np.int32)
+        cv2.fillPoly(s_overlay, [pts_arr], color)
+        s_data.append((space, pts_arr, poly_px, color))
+    cv2.addWeighted(s_overlay, 0.30, canvas, 0.70, 0, dst=canvas)
+
+    observed_count = 0
+    reconstructed_count = 0
+    for space, pts_arr, poly_px, color in s_data:
+        if space.origin == SpaceOrigin.RECONSTRUCTED:
+            reconstructed_count += 1
+            _draw_dashed_polygon(canvas, poly_px, color, thickness=2, dash_px=8.0, gap_px=5.0)
+        else:
+            observed_count += 1
+            cv2.polylines(canvas, [pts_arr], isClosed=True, color=color, thickness=2, lineType=cv2.LINE_AA)
+
+        if show_ids and len(poly_px) >= 3:
+            cx, cy = polygon_center(poly_px)
+            if 0.0 <= cx < float(out_w) and 0.0 <= cy < float(out_h):
+                suffix = "*" if space.origin == SpaceOrigin.RECONSTRUCTED else ""
+                _draw_label(
+                    canvas,
+                    f"{space.space_id}{suffix}",
+                    (int(round(cx)) - 14, max(48, int(round(cy)) + 4)),
+                    (255, 255, 255),
+                    scale=0.43,
+                )
+
+    # Vehículos proyectados exclusivamente como marcadores 2D de contacto con el suelo.
+    out_of_view_count = 0
+    if projected_vehicles:
+        for pv in projected_vehicles:
+            if pv.camera_id != calibration.camera_id:
+                continue
+            cx, cy = transformer.plane_point_to_canvas(pv.plane_position, output_size=output_size)
+            if not (0.0 <= cx < float(out_w) and 0.0 <= cy < float(out_h)):
+                out_of_view_count += 1
+                continue
+            pt_i = (int(round(cx)), int(round(cy)))
+            cv2.circle(canvas, pt_i, 11, (0, 0, 255), 2, cv2.LINE_AA)
+            cv2.circle(canvas, pt_i, 5, (0, 0, 255), -1, cv2.LINE_AA)
+            cv2.circle(canvas, pt_i, 5, (255, 255, 255), 1, cv2.LINE_AA)
+            lx = min(max(6, pt_i[0] + 13), max(6, out_w - 72))
+            ly = min(max(48, pt_i[1] + 4), max(48, out_h - 34))
+            _draw_label(canvas, f"#{pv.track_id} {pv.class_name}", (lx, ly), (0, 255, 255), scale=0.46)
+
+    unit_label = (
+        "unidades arbitrarias"
+        if calibration.plane_spec.unit.value == "arbitrary"
+        else f"metros ({calibration.plane_spec.pixels_per_unit:.1f} px/m)"
+    )
+    extra = f" | fuera_vista={out_of_view_count}" if projected_vehicles is not None else ""
+    _draw_top_banner(
+        canvas,
+        f"Esquema superior del suelo [{calibration.camera_id}] ({unit_label}) | "
+        f"obs={observed_count} rec={reconstructed_count}{extra}",
+    )
+    _draw_bottom_legend(
+        canvas,
+        "Solo plano del suelo (sin deformacion 3D) | Solido: observado | Trazos (*): reconstruido | Rojo: bottom_center",
+    )
+    return canvas
+
+
+def render_top_down_view(
+    warped_image: np.ndarray,
+    calibration: CameraCalibration,
+    spaces: Sequence[ParkingSpace],
+    projected_vehicles: Sequence[ProjectedVehicle] | None = None,
+    show_ids: bool = True,
+) -> np.ndarray:
+    """Vista superior proyectada sobre imagen warped (solo diagnóstico de pintura del suelo)."""
+    transformer = PerspectiveTransformer(calibration)
+    canvas = warped_image.copy()
+    out_h, out_w = canvas.shape[:2]
+    output_size = (out_w, out_h)
+
+    for idx, space in enumerate(spaces):
+        if space.camera_id != calibration.camera_id:
+            continue
+        color = _space_color(space, idx, set())
+        poly_px = transformer.project_polygon_to_canvas(
+            space.polygon_normalized,
+            output_size=output_size,
+            camera_id=space.camera_id,
+        )
+        pts_arr = np.asarray([(int(round(x)), int(round(y))) for x, y in poly_px], dtype=np.int32)
+        if space.origin == SpaceOrigin.RECONSTRUCTED:
+            _draw_dashed_polygon(canvas, poly_px, color, thickness=2)
+        else:
+            cv2.polylines(canvas, [pts_arr], isClosed=True, color=color, thickness=2, lineType=cv2.LINE_AA)
+
+        if show_ids and len(poly_px) >= 3:
+            cx, cy = polygon_center(poly_px)
+            if 0.0 <= cx < float(out_w) and 0.0 <= cy < float(out_h):
+                ci = (int(round(cx)) - 14, max(48, int(round(cy))))
+                suffix = "*" if space.origin == SpaceOrigin.RECONSTRUCTED else ""
+                _draw_label(canvas, f"{space.space_id}{suffix}", ci, (255, 255, 255), scale=0.45)
+
+    out_of_view_count = 0
+    if projected_vehicles:
+        for pv in projected_vehicles:
+            if pv.camera_id != calibration.camera_id:
+                continue
+            cx, cy = transformer.plane_point_to_canvas(pv.plane_position, output_size=output_size)
+            if not (0.0 <= cx < float(out_w) and 0.0 <= cy < float(out_h)):
+                out_of_view_count += 1
+                continue
+            pt_i = (int(round(cx)), int(round(cy)))
+            cv2.circle(canvas, pt_i, 7, (0, 0, 255), -1)
+            cv2.circle(canvas, pt_i, 7, (255, 255, 255), 2)
+            label_x = min(max(6, pt_i[0] + 10), max(6, out_w - 60))
+            label_y = min(max(46, pt_i[1] - 4), max(46, out_h - 10))
+            _draw_label(canvas, f"#{pv.track_id}", (label_x, label_y), (0, 255, 255), scale=0.50)
+
+    unit_label = (
+        "unidades arbitrarias"
+        if calibration.plane_spec.unit.value == "arbitrary"
+        else f"metros ({calibration.plane_spec.pixels_per_unit:.1f} px/m)"
+    )
+    extra = f" | fuera_vista={out_of_view_count}" if projected_vehicles is not None else ""
+    _draw_top_banner(
+        canvas,
+        f"Diagnostico pintura [{calibration.camera_id}] ({unit_label}) - objetos 3D deformados{extra}",
+    )
+    return canvas
+
+
+def render_side_by_side_comparison(
+    left_image: np.ndarray,
+    right_image: np.ndarray,
+    separator_px: int = 6,
+) -> np.ndarray:
+    """Combina horizontalmente la vista original anotada y la vista superior a igual altura."""
+    target_h = left_image.shape[0]
+    rh, rw = right_image.shape[:2]
+    if rh != target_h:
+        scale = target_h / float(rh)
+        new_w = max(1, int(round(rw * scale)))
+        right_resized = cv2.resize(right_image, (new_w, target_h), interpolation=cv2.INTER_AREA)
+    else:
+        right_resized = right_image
+
+    sep = np.full((target_h, separator_px, 3), 240, dtype=np.uint8)
+    return np.hstack((left_image, sep, right_resized))

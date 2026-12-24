@@ -1,0 +1,55 @@
+# Ejemplo de configuración geométrica y calibración por cámara — Fase 3.
+# Los polígonos y puntos de calibración de imagen se guardan en coordenadas
+# normalizadas [0, 1] respecto a `reference_resolution`.
+# El polígono proyectado al plano de referencia NO se persiste: se recalcula
+# automáticamente al cargar con la calibración vigente.
+
+camera_id: cam_ejemplo
+reference_resolution: [1280, 720]
+coordinate_convention: >-
+  Los polígonos y puntos de imagen se almacenan en coordenadas normalizadas [0, 1]
+  respecto a reference_resolution. El plano de referencia proyectado se deriva al
+  cargar a partir de la calibración.
+
+calibration:
+  reference_resolution: [1280, 720]
+  # 4 puntos en el PLANO DEL SUELO (orden horario: TL, TR, BR, BL).
+  # Nunca seleccionar techos, paredes u objetos elevados.
+  image_points_normalized:
+    - [0.22, 0.42]
+    - [0.78, 0.42]
+    - [0.95, 0.90]
+    - [0.05, 0.90]
+  plane_points:
+    - [0.0, 0.0]
+    - [800.0, 0.0]
+    - [800.0, 600.0]
+    - [0.0, 600.0]
+  plane_spec:
+    output_width: 800
+    output_height: 600
+    unit: arbitrary          # arbitrary | meters (solo si existen mediciones reales)
+    origin: top_left         # (0, 0) esquina superior izquierda, +X derecha, +Y abajo
+    pixels_per_unit: 1.0
+  notes: "Ejemplo ilustrativo en unidades arbitrarias (sin escala métrica)."
+
+spaces:
+  - space_id: S01
+    camera_id: cam_ejemplo
+    enabled: true
+    reference_resolution: [1280, 720]
+    polygon_normalized:
+      - [0.22, 0.45]
+      - [0.40, 0.45]
+      - [0.38, 0.72]
+      - [0.16, 0.72]
+
+  - space_id: S02
+    camera_id: cam_ejemplo
+    enabled: true
+    reference_resolution: [1280, 720]
+    polygon_normalized:
+      - [0.40, 0.45]
+      - [0.58, 0.45]
+      - [0.60, 0.72]
+      - [0.38, 0.72]
