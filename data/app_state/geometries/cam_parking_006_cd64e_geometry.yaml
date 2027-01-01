@@ -1,0 +1,422 @@
+camera_id: cam_parking_006_cd64e
+reference_resolution:
+- 1214
+- 640
+coordinate_convention: Los polígonos y puntos de imagen se almacenan en coordenadas
+  normalizadas [0, 1] respecto a reference_resolution. El plano de referencia proyectado
+  se deriva al cargar a partir de la calibración.
+calibration:
+  reference_resolution:
+  - 1214
+  - 640
+  image_points_normalized:
+  - - 0.049918
+    - 0.483281
+  - - 0.175206
+    - 0.457656
+  - - 0.2757
+    - 0.760313
+  - - 0.076112
+    - 0.835156
+  plane_points:
+  - - 80.0
+    - 340.0
+  - - 300.0
+    - 340.0
+  - - 300.0
+    - 600.0
+  - - 80.0
+    - 600.0
+  plane_spec:
+    output_width: 1220
+    output_height: 880
+    unit: arbitrary
+    origin: top_left
+    pixels_per_unit: 1.0
+  notes: 'Calibración sobre el plano del asfalto izquierdo (l2..l0) en unidades ARBITRARIAS.
+    Canvas ampliado 1220x880 (margin_y=340) para alojar R01..R08 sin recortes. Limitación:
+    pendiente/comba transversal de la calle produce error de validación independiente
+    ~7 px en l1.'
+  validation_image_points_normalized:
+  - - 0.059143
+    - 0.607187
+  - - 0.20972
+    - 0.561406
+  validation_plane_points:
+  - - 80.0
+    - 470.0
+  - - 300.0
+    - 470.0
+spaces:
+- space_id: L01
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.152142
+    - 0.388196
+  - - 0.175206
+    - 0.457656
+  - - 0.064344
+    - 0.480331
+  - - 0.056522
+    - 0.404241
+  notes: Extremo superior próximo a la copa del árbol; borde ajustado al asfalto
+- space_id: L02
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.175206
+    - 0.457656
+  - - 0.213666
+    - 0.573486
+  - - 0.077664
+    - 0.609894
+  - - 0.064344
+    - 0.480331
+  notes: Cajón vacío visible entre l2 y l1; borde ajustado al asfalto (sin invadir
+    andén)
+- space_id: L03
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.213666
+    - 0.573486
+  - - 0.2757
+    - 0.760313
+  - - 0.099904
+    - 0.826234
+  - - 0.077664
+    - 0.609894
+  notes: Cajón vacío visible entre l1 y l0; borde ajustado al asfalto (sin invadir
+    andén)
+- space_id: R08
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.278651
+    - 0.33529
+  - - 0.297885
+    - 0.362005
+  - - 0.414619
+    - 0.298786
+  - - 0.392033
+    - 0.280033
+  notes: 'Ocupado por SUV blanca #3; borde derecho reconstruido por paralelismo'
+- space_id: R07
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.297885
+    - 0.362005
+  - - 0.321263
+    - 0.394476
+  - - 0.441366
+    - 0.320993
+  - - 0.414619
+    - 0.298786
+  notes: 'Cajón derecho vacío observado entre SUV #3 y fila ocupada'
+- space_id: R06
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.321263
+    - 0.394476
+  - - 0.350182
+    - 0.434644
+  - - 0.473426
+    - 0.347611
+  - - 0.441366
+    - 0.320993
+  notes: Cajón parcialmente ocluido por carrocería de vehículos vecinos en f0
+- space_id: R05
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.350182
+    - 0.434644
+  - - 0.390211
+    - 0.490243
+  - - 0.516032
+    - 0.382986
+  - - 0.473426
+    - 0.347611
+  notes: 'Ocupado por auto oscuro #5; borde derecho reconstruido por paralelismo'
+- space_id: R04
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.390211
+    - 0.490243
+  - - 0.443216
+    - 0.563866
+  - - 0.569499
+    - 0.427378
+  - - 0.516032
+    - 0.382986
+  notes: 'Ocupado por minivan oscura #2; borde derecho reconstruido por paralelismo'
+- space_id: R03
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.443216
+    - 0.563866
+  - - 0.518617
+    - 0.668596
+  - - 0.640292
+    - 0.486156
+  - - 0.569499
+    - 0.427378
+  notes: 'Ocupado por sedán azul #1; borde derecho reconstruido por paralelismo'
+- space_id: R02
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.518617
+    - 0.668596
+  - - 0.633649
+    - 0.828372
+  - - 0.737856
+    - 0.56716
+  - - 0.640292
+    - 0.486156
+  notes: 'Cajón derecho con ambas líneas blancas visibles (ocupado por Mustang #4)'
+- space_id: R01
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.871239
+    - 0.677905
+  - - 0.737856
+    - 0.56716
+  - - 0.633649
+    - 0.828372
+  - - 0.757214
+    - 1.0
+  - - 0.8273
+    - 1.0
+  notes: 'Cajón vacío observado en primer plano derecho (entre Mustang #4 y auto parcial)'
+- space_id: S12
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.266886
+    - 0.339062
+  - - 0.248764
+    - 0.317188
+  - - 0.339374
+    - 0.275
+  - - 0.37397
+    - 0.290625
+  - - 0.268534
+    - 0.339062
+- space_id: S13
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.133443
+    - 0.340625
+  - - 0.062603
+    - 0.359375
+  - - 0.061779
+    - 0.403125
+  - - 0.156507
+    - 0.384375
+  - - 0.135091
+    - 0.340625
+- space_id: S14
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.231466
+    - 0.298438
+  - - 0.305601
+    - 0.260937
+  - - 0.336079
+    - 0.275
+  - - 0.248764
+    - 0.31875
+  - - 0.233114
+    - 0.303125
+- space_id: S15
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.215815
+    - 0.285938
+  - - 0.294069
+    - 0.25625
+  - - 0.306425
+    - 0.259375
+  - - 0.228995
+    - 0.298438
+  - - 0.217463
+    - 0.2875
+- space_id: S16
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.120264
+    - 0.307812
+  - - 0.135091
+    - 0.3375
+  - - 0.062603
+    - 0.35625
+  - - 0.061779
+    - 0.317188
+  - - 0.121087
+    - 0.30625
+- space_id: S17
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.155684
+    - 0.20625
+  - - 0.211697
+    - 0.189062
+  - - 0.21911
+    - 0.196875
+  - - 0.160626
+    - 0.217188
+  - - 0.157331
+    - 0.20625
+- space_id: S18
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.874794
+    - 0.678125
+  - - 0.995058
+    - 0.735938
+  - - 0.99341
+    - 0.985938
+  - - 0.831137
+    - 0.990625
+  - - 0.873147
+    - 0.678125
+- space_id: S19
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.186161
+    - 0.245312
+  - - 0.263591
+    - 0.226562
+  - - 0.279242
+    - 0.2375
+  - - 0.193575
+    - 0.259375
+  - - 0.186985
+    - 0.246875
+- space_id: S20
+  camera_id: cam_parking_006_cd64e
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.204283
+    - 0.270313
+  - - 0.288303
+    - 0.24375
+  - - 0.291598
+    - 0.253125
+  - - 0.214168
+    - 0.284375
+  - - 0.205931
+    - 0.270313
+zones:
+- zone_id: LANE_CENTER
+  camera_id: cam_parking_006_cd64e
+  zone_type: driving_lane
+  label: Carril central
+  reference_resolution:
+  - 1214
+  - 640
+  polygon_normalized:
+  - - 0.688684
+    - 0.976017
+  - - 0.255522
+    - 0.328839
+  - - 0.14023
+    - 0.345658
+  - - 0.361289
+    - 1.0
+  - - 0.650302
+    - 1.0

@@ -1,0 +1,615 @@
+camera_id: cam_7f51a683
+reference_resolution:
+- 1920
+- 1080
+coordinate_convention: Los polígonos y puntos de imagen se almacenan en coordenadas
+  normalizadas [0, 1] respecto a reference_resolution. El plano de referencia proyectado
+  se deriva al cargar a partir de la calibración.
+calibration:
+  reference_resolution:
+  - 1920
+  - 1080
+  image_points_normalized:
+  - - 0.04651
+    - 0.36537
+  - - 0.83099
+    - 0.249537
+  - - 0.9955
+    - 0.742963
+  - - 0.339531
+    - 0.94963
+  plane_points:
+  - - 108.0
+    - 72.0
+  - - 776.0761
+    - 72.0
+  - - 792.0
+    - 528.0
+  - - 123.9239
+    - 528.0
+  plane_spec:
+    output_width: 900
+    output_height: 600
+    unit: arbitrary
+    origin: top_left
+    pixels_per_unit: 1.0
+  notes: Calibración visual proyectiva (ángulo=92.0°, ajustada_usuario=True).
+spaces:
+- space_id: R3_02
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.112996
+    - 0.402319
+  - - 0.198188
+    - 0.384731
+  - - 0.133574
+    - 0.331126
+  - - 0.043617
+    - 0.346581
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_01
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.101302
+    - 0.737685
+  - - 0.25157
+    - 0.698807
+  - - 0.161563
+    - 0.594074
+  - - 0.03401
+    - 0.626389
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_06
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.72547
+    - 0.576197
+  - - 0.827228
+    - 0.549869
+  - - 0.674867
+    - 0.46403
+  - - 0.584365
+    - 0.486958
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_07
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.827228
+    - 0.549869
+  - - 0.916449
+    - 0.526785
+  - - 0.758193
+    - 0.442919
+  - - 0.674867
+    - 0.46403
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_08
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.916449
+    - 0.526785
+  - - 0.999219
+    - 0.50537
+  - - 0.932708
+    - 0.41463
+  - - 0.758193
+    - 0.442919
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_01
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: reconstructed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.030156
+    - 0.622222
+  - - 0.156304
+    - 0.590232
+  - - 0.092749
+    - 0.518205
+  - - 0.0
+    - 0.539722
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: E35
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.493437
+    - 0.510833
+  - - 0.583906
+    - 0.488889
+  - - 0.715365
+    - 0.576852
+  - - 0.617969
+    - 0.60713
+  notes: Creado manualmente en el asistente web.
+- space_id: R3_03
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.198188
+    - 0.384731
+  - - 0.284498
+    - 0.366911
+  - - 0.216906
+    - 0.313161
+  - - 0.135477
+    - 0.32715
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_04
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.284498
+    - 0.366911
+  - - 0.365504
+    - 0.350187
+  - - 0.292789
+    - 0.300124
+  - - 0.216906
+    - 0.313161
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_05
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.365504
+    - 0.350187
+  - - 0.444136
+    - 0.333953
+  - - 0.369305
+    - 0.286978
+  - - 0.292789
+    - 0.300124
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_06
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.444136
+    - 0.333953
+  - - 0.519602
+    - 0.318372
+  - - 0.444207
+    - 0.27411
+  - - 0.369305
+    - 0.286978
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_07
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.519602
+    - 0.318372
+  - - 0.589349
+    - 0.303973
+  - - 0.508157
+    - 0.263123
+  - - 0.444207
+    - 0.27411
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_08
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.589349
+    - 0.303973
+  - - 0.657585
+    - 0.289885
+  - - 0.576911
+    - 0.251311
+  - - 0.508157
+    - 0.263123
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_09
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.657585
+    - 0.289885
+  - - 0.722654
+    - 0.276451
+  - - 0.637477
+    - 0.240906
+  - - 0.576911
+    - 0.251311
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_10
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.722654
+    - 0.276451
+  - - 0.785263
+    - 0.263525
+  - - 0.701402
+    - 0.229924
+  - - 0.637477
+    - 0.240906
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_11
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.785263
+    - 0.263525
+  - - 0.848288
+    - 0.250513
+  - - 0.763723
+    - 0.219217
+  - - 0.701402
+    - 0.229924
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_12
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.848288
+    - 0.250513
+  - - 0.907926
+    - 0.2382
+  - - 0.809088
+    - 0.211423
+  - - 0.763723
+    - 0.219217
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_13
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.907926
+    - 0.2382
+  - - 0.954903
+    - 0.228501
+  - - 0.856789
+    - 0.203228
+  - - 0.809088
+    - 0.211423
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R3_14
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.954903
+    - 0.228501
+  - - 0.999219
+    - 0.219352
+  - - 0.903865
+    - 0.19514
+  - - 0.856789
+    - 0.203228
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_02
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.25157
+    - 0.698807
+  - - 0.386583
+    - 0.663876
+  - - 0.274424
+    - 0.563403
+  - - 0.163958
+    - 0.591389
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_03
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.386583
+    - 0.663876
+  - - 0.50532
+    - 0.633155
+  - - 0.382172
+    - 0.536105
+  - - 0.274424
+    - 0.563403
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R2_04
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.50532
+    - 0.633155
+  - - 0.617058
+    - 0.604245
+  - - 0.488114
+    - 0.509265
+  - - 0.382172
+    - 0.536105
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_02
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.156304
+    - 0.590232
+  - - 0.272385
+    - 0.560795
+  - - 0.203617
+    - 0.492724
+  - - 0.094255
+    - 0.518297
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_03
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.272385
+    - 0.560795
+  - - 0.382041
+    - 0.532987
+  - - 0.302286
+    - 0.46965
+  - - 0.203617
+    - 0.492724
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_04
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.382041
+    - 0.532987
+  - - 0.488729
+    - 0.505932
+  - - 0.396093
+    - 0.447714
+  - - 0.302286
+    - 0.46965
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_05
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.488729
+    - 0.505932
+  - - 0.576945
+    - 0.483561
+  - - 0.478375
+    - 0.428473
+  - - 0.396093
+    - 0.447714
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_06
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.576945
+    - 0.483561
+  - - 0.664988
+    - 0.461234
+  - - 0.56712
+    - 0.40772
+  - - 0.478375
+    - 0.428473
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_07
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.664988
+    - 0.461234
+  - - 0.757566
+    - 0.437757
+  - - 0.645317
+    - 0.389434
+  - - 0.56712
+    - 0.40772
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_08
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.757566
+    - 0.437757
+  - - 0.834553
+    - 0.418234
+  - - 0.723362
+    - 0.371183
+  - - 0.645317
+    - 0.389434
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_09
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.834553
+    - 0.418234
+  - - 0.914425
+    - 0.397979
+  - - 0.785391
+    - 0.356678
+  - - 0.723362
+    - 0.371183
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R1_10
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.914425
+    - 0.397979
+  - - 0.979115
+    - 0.381574
+  - - 0.87849
+    - 0.334907
+  - - 0.785391
+    - 0.356678
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R4_01
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.494948
+    - 0.998611
+  - - 0.702242
+    - 0.998192
+  - - 0.563346
+    - 0.807105
+  - - 0.4075
+    - 0.86
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R4_02
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.702242
+    - 0.998192
+  - - 0.919584
+    - 0.997752
+  - - 0.707577
+    - 0.758152
+  - - 0.563346
+    - 0.807105
+  notes: Generado con EditableRowModel (divisores compartidos).
+- space_id: R4_03
+  camera_id: cam_7f51a683
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1920
+  - 1080
+  polygon_normalized:
+  - - 0.919584
+    - 0.997752
+  - - 0.998437
+    - 0.997593
+  - - 0.994583
+    - 0.660741
+  - - 0.707577
+    - 0.758152
+  notes: Generado con EditableRowModel (divisores compartidos).

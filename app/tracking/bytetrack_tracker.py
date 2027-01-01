@@ -215,6 +215,11 @@ class ByteTrackTracker(BaseTracker):
     ) -> list[TrackedVehicle]:
         """Actualiza ByteTrack con detecciones y retorna vehículos activos (``ACTIVE``)."""
         for det in detections:
+            if det.class_id == 0:
+                raise TrackingError(
+                    "Las detecciones de personas (class_id=0) no pueden ingresar a "
+                    "ByteTrackTracker de vehículos."
+                )
             self._class_names.setdefault(det.class_id, det.class_name)
 
         adapter = _to_bytetrack_input(detections)

@@ -32,9 +32,9 @@ class TrackerConfig:
         (``max(1, round((track_buffer / 30.0) * frame_rate))``).
     """
 
-    track_high_thresh: float = 0.5
+    track_high_thresh: float = 0.35
     track_low_thresh: float = 0.1
-    new_track_thresh: float = 0.6
+    new_track_thresh: float = 0.35
     match_thresh: float = 0.8
     track_buffer: int = 30
     frame_rate: float = 30.0
@@ -121,4 +121,64 @@ class TrackedVehicle:
     @property
     def bottom_center(self) -> tuple[float, float]:
         """Punto inferior central ``((x1 + x2) / 2, y2)`` para proyección al suelo en Fase 3."""
+        return ((self.bbox[0] + self.bbox[2]) / 2.0, self.bbox[3])
+
+
+@dataclass(frozen=True)
+class TrackedPedestrian:
+    """Peatón/persona (COCO ID 0) seguido con identidad aislada de los vehículos.
+
+    Nunca se mezcla con ``TrackedVehicle`` ni aporta evidencia de ocupación vehicular.
+    """
+
+    track_id: int
+    camera_id: str
+    confidence: float
+    bbox: tuple[float, float, float, float]
+    frame_id: int
+    timestamp: float
+    frame_resolution: tuple[int, int]  # (orig_width, orig_height)
+    track_state: TrackState
+    first_seen_timestamp: float
+    dwell_seconds: float
+    displacement_px: float
+    speed_px_per_sec: float
+    is_stationary: bool
+    class_id: int = 0
+    class_name: str = "person"
+
+    def __post_init__(self) -> None:
+        if self.track_id < 1:
+            raise TrackingError(f"track_id de peatón inválido: {self.track_id}.")
+        if self.class_id != 0:
+            raise TrackingError(f"TrackedPedestrian requiere class_id=0 (recibido: {self.class_id}).")
+        orig_w, orig_h = self.frame_resolution
+        if orig_w <= 0 or orig_h <= 0:
+            raise TrackingError(
+                f"frame_resolution inválida: {self.frame_resolution}."
+            )
+        x1, y1, x2, y2 = self.bbox
+        if not (0.0 <= x1 < x2 <= float(orig_w) and 0.0 <= y1 < y2 <= float(orig_h)):
+            raise TrackingError(
+                f"bbox inválida {self.bbox} para resolución {self.frame_resolution}."
+            )
+        if not (0.0 <= self.confidence <= 1.0):
+            raise TrackingError(
+                f"confidence debe estar en [0, 1] (recibido: {self.confidence})."
+            )
+
+    @property
+    def width(self) -> float:
+        return self.bbox[2] - self.bbox[0]
+
+    @property
+    def height(self) -> float:
+        return self.bbox[3] - self.bbox[1]
+
+    @property
+    def center(self) -> tuple[float, float]:
+        return ((self.bbox[0] + self.bbox[2]) / 2.0, (self.bbox[1] + self.bbox[3]) / 2.0)
+
+    @property
+    def bottom_center(self) -> tuple[float, float]:
         return ((self.bbox[0] + self.bbox[2]) / 2.0, self.bbox[3])

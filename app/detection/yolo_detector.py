@@ -15,11 +15,16 @@ from app.common.enums import ColorSpace
 from app.common.exceptions import DetectionError
 from app.common.models.frame import ProcessedFrame
 from app.detection.detection_models import (
+    COCO_PERSON_CLASS_ID,
+    COCO_PERSON_CLASS_NAME,
     COCO_VEHICLE_CLASSES,
     DetectorConfig,
+    PedestrianDetection,
+    SceneDetectionBatch,
     VehicleDetection,
 )
 from app.detection.detector import BaseDetector
+from app.evaluation.metrics import compute_iou
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +97,7 @@ class YOLODetector(BaseDetector):
         self._device = _resolve_device(self.config.device)
         self._call_count = 0
         self._last_did_infer = False
+        self._last_pedestrians: list[PedestrianDetection] = []
 
         if _model is not None:
             self._model = _model
@@ -142,15 +148,27 @@ class YOLODetector(BaseDetector):
         """Indica si la última llamada a ``detect()`` ejecutó inferencia real."""
         return self._last_did_infer
 
+    @property
+    def last_pedestrians(self) -> list[PedestrianDetection]:
+        """Retorna una copia de las personas detectadas en la última inferencia."""
+        return list(self._last_pedestrians)
+
     def should_run_inference(self) -> bool:
         """Indica si la próxima llamada ejecutará inferencia según ``inference_interval``."""
         return (self._call_count % self.config.inference_interval) == 0
 
     def _build_predict_kwargs(self) -> dict[str, Any]:
+        classes = list(self.config.allowed_classes)
+        conf = self.config.confidence_threshold
+        if self.config.detect_pedestrians:
+            if COCO_PERSON_CLASS_ID not in classes:
+                classes.append(COCO_PERSON_CLASS_ID)
+            conf = min(self.config.confidence_threshold, self.config.pedestrian_confidence_threshold)
+
         kwargs: dict[str, Any] = {
             "imgsz": self.config.imgsz,
-            "conf": self.config.confidence_threshold,
-            "classes": list(self.config.allowed_classes),
+            "conf": conf,
+            "classes": classes,
             "device": self._device,
             "verbose": False,
         }
@@ -159,13 +177,13 @@ class YOLODetector(BaseDetector):
             kwargs["iou"] = self.config.iou_threshold
         return kwargs
 
-    def detect(self, frame: ProcessedFrame) -> list[VehicleDetection]:
-        """Ejecuta inferencia si corresponde según ``inference_interval`` y retorna detecciones."""
+    def _infer_scene(self, frame: ProcessedFrame) -> SceneDetectionBatch:
         run_now = self.should_run_inference()
         self._call_count += 1
         self._last_did_infer = run_now
         if not run_now:
-            return []
+            self._last_pedestrians = []
+            return SceneDetectionBatch()
 
         input_image = _prepare_input_image(frame)
         predict_kwargs = self._build_predict_kwargs()
@@ -179,22 +197,23 @@ class YOLODetector(BaseDetector):
             ) from exc
 
         if not results:
-            return []
+            self._last_pedestrians = []
+            return SceneDetectionBatch()
 
         boxes = results[0].boxes
         if boxes is None or len(boxes) == 0:
-            return []
+            self._last_pedestrians = []
+            return SceneDetectionBatch()
 
         xyxy_arr = boxes.xyxy.cpu().numpy()
         conf_arr = boxes.conf.cpu().numpy()
         cls_arr = boxes.cls.cpu().numpy()
 
-        detections: list[VehicleDetection] = []
+        vehicles: list[VehicleDetection] = []
+        pedestrians: list[PedestrianDetection] = []
         for raw_box, raw_conf, raw_cls in zip(xyxy_arr, conf_arr, cls_arr):
             class_id = int(raw_cls)
-            if class_id not in self.config.allowed_classes:
-                continue
-
+            confidence = max(0.0, min(1.0, float(raw_conf)))
             scaled_bbox = _clamp_and_scale_bbox(
                 (float(raw_box[0]), float(raw_box[1]), float(raw_box[2]), float(raw_box[3])),
                 processed_resolution=frame.processed_resolution,
@@ -203,11 +222,34 @@ class YOLODetector(BaseDetector):
             if scaled_bbox is None:
                 continue
 
-            confidence = max(0.0, min(1.0, float(raw_conf)))
+            if class_id == COCO_PERSON_CLASS_ID:
+                if not self.config.detect_pedestrians:
+                    continue
+                if confidence < self.config.pedestrian_confidence_threshold:
+                    continue
+                pedestrians.append(
+                    PedestrianDetection(
+                        camera_id=frame.camera_id,
+                        frame_id=frame.frame_id,
+                        timestamp=frame.timestamp,
+                        confidence=confidence,
+                        bbox=scaled_bbox,
+                        frame_resolution=frame.original_resolution,
+                        class_id=COCO_PERSON_CLASS_ID,
+                        class_name=self._names.get(COCO_PERSON_CLASS_ID, COCO_PERSON_CLASS_NAME),
+                    )
+                )
+                continue
+
+            if class_id not in self.config.allowed_classes:
+                continue
+            if confidence < self.config.confidence_threshold:
+                continue
+
             class_name = self._names.get(
                 class_id, COCO_VEHICLE_CLASSES.get(class_id, f"class_{class_id}")
             )
-            detections.append(
+            vehicles.append(
                 VehicleDetection(
                     camera_id=frame.camera_id,
                     frame_id=frame.frame_id,
@@ -220,4 +262,34 @@ class YOLODetector(BaseDetector):
                 )
             )
 
-        return detections
+        # Supresión de falsos fantasmas vehiculares verticales sobre peatones claros.
+        if self.config.detect_pedestrians and pedestrians and vehicles:
+            filtered_vehicles: list[VehicleDetection] = []
+            iou_thr = self.config.suppress_vehicle_ghost_on_person_iou
+            for veh in vehicles:
+                is_ghost_on_person = (
+                    veh.confidence < 0.40
+                    and veh.height > 1.10 * veh.width
+                    and any(
+                        ped.confidence >= max(0.35, veh.confidence + 0.15)
+                        and compute_iou(veh.bbox, ped.bbox) >= iou_thr
+                        for ped in pedestrians
+                    )
+                )
+                if not is_ghost_on_person:
+                    filtered_vehicles.append(veh)
+            vehicles = filtered_vehicles
+
+        self._last_pedestrians = list(pedestrians)
+        return SceneDetectionBatch(
+            vehicles=tuple(vehicles),
+            pedestrians=tuple(pedestrians),
+        )
+
+    def detect_scene(self, frame: ProcessedFrame) -> SceneDetectionBatch:
+        """Ejecuta una sola pasada YOLO retornando vehículos y peatones separados."""
+        return self._infer_scene(frame)
+
+    def detect(self, frame: ProcessedFrame) -> list[VehicleDetection]:
+        """Ejecuta inferencia y retorna únicamente ``VehicleDetection`` (nunca personas)."""
+        return list(self._infer_scene(frame).vehicles)

@@ -1,7 +1,7 @@
 """Reglas geométricas, cinemáticas, ponderación Fase 4 y fusión multicámara (Fase 5)."""
 
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import math
 
 from shapely.geometry import Point, Polygon, box
@@ -22,10 +22,12 @@ from app.occupancy.occupancy_models import (
     OccupancyConfig,
     OccupancyStatus,
     TrackKinematicSnapshot,
+    UnknownReasonCode,
     VehicleMatchRole,
     VehicleSpaceEvidence,
 )
 from app.tracking.tracking_models import TrackState, TrackedVehicle
+from app.visibility.pedestrian_occlusion import evaluate_pedestrians_for_spaces
 from app.visibility.visibility_models import (
     CameraSpaceEvaluation,
     ObservationQualityLevel,
@@ -140,7 +142,8 @@ def _evaluate_vehicle_role_assignments(
     """Asigna un rol geométrico-cinemático por espacio evitando ocupaciones duplicadas."""
     anchor = projected.estimated_contact_centroid_plane or projected.plane_position
     anchor_pt = Point(anchor)
-    in_lane = any(lp.covers(anchor_pt) for lp in driving_lane_plane_polys)
+    bottom_pt = Point(projected.plane_position)
+    in_lane = any(lp.covers(anchor_pt) or lp.covers(bottom_pt) for lp in driving_lane_plane_polys)
 
     rels = analyze_vehicle_relations(projected, spaces, mapper=mapper, include_bbox_overlap=True)
     candidates = []
@@ -174,12 +177,14 @@ def _evaluate_vehicle_role_assignments(
         return []
 
     candidates.sort(key=lambda item: (-item[3], -item[1], -item[2], item[0].space_id))
-    top_rel, top_contact, _top_bbox, top_assoc = candidates[0]
+    top_rel, top_contact, top_bbox, top_assoc = candidates[0]
+    second_bbox = candidates[1][2] if len(candidates) >= 2 else 0.0
     second_assoc = candidates[1][3] if len(candidates) >= 2 else 0.0
 
     # Decisión de rol por espacio respetando las condiciones de ambigüedad y margen.
     assigned_host_id: str | None = None
     is_straddling_top = False
+    promoted_stationary_high_overlap = False
 
     if (
         not kinematics.is_moving
@@ -190,6 +195,21 @@ def _evaluate_vehicle_role_assignments(
             assigned_host_id = top_rel.space_id
         else:
             is_straddling_top = True
+    elif (
+        # M3: promoción controlada únicamente si la cinemática CONFIRMA vehículo estacionario
+        # fuera de carril y con solapamiento exclusivo dominante (nunca `not is_moving`).
+        kinematics.is_stationary
+        and not in_lane
+        and top_bbox >= config.stationary_high_overlap_bbox_threshold
+        and top_contact >= config.stationary_high_overlap_contact_min
+    ):
+        if (
+            len(candidates) == 1
+            or (top_bbox - second_bbox) >= config.stationary_high_overlap_dominance_margin
+            or (top_assoc - second_assoc) >= config.host_dominance_margin
+        ):
+            assigned_host_id = top_rel.space_id
+            promoted_stationary_high_overlap = True
 
     results: list[tuple[str, VehicleSpaceEvidence]] = []
     det_y2 = projected.original_bbox[3]
@@ -206,7 +226,11 @@ def _evaluate_vehicle_role_assignments(
         note = ""
         if assigned_host_id is not None and rel.space_id == assigned_host_id:
             role = VehicleMatchRole.PARKED_CANDIDATE
-            note = "espacio anfitrión dominante"
+            note = (
+                "espacio anfitrión promovido (estacionario + alto solapamiento)"
+                if promoted_stationary_high_overlap
+                else "espacio anfitrión dominante"
+            )
         elif assigned_host_id is not None and rel.space_id != assigned_host_id:
             role = VehicleMatchRole.EXTERNAL_OCCLUDER
             note = f"solapamiento secundario (anfitrión={assigned_host_id})"
@@ -266,6 +290,7 @@ def evaluate_camera_frame_observations(
     motion_tracker: TrackMotionTracker,
     local_to_global: dict[tuple[str, str], str],
     config: OccupancyConfig,
+    prior_confirmed_statuses: Mapping[str, OccupancyStatus] | None = None,
 ) -> dict[str, CameraSpaceObservation]:
     """Genera observaciones instantáneas asimétricas para todos los espacios de una cámara."""
     cam_id = frame_input.camera_id
@@ -274,6 +299,11 @@ def evaluate_camera_frame_observations(
     eligible_vehicles: list[TrackedVehicle] = []
     state_by_tid: dict[int, TrackState] = {}
     for tv in frame_input.tracked_vehicles:
+        if tv.class_id == 0:
+            discarded_global.append(
+                f"track #{tv.track_id} clase person (0) excluido de lógica vehicular"
+            )
+            continue
         if tv.confidence < config.min_detection_confidence:
             discarded_global.append(
                 f"track #{tv.track_id} conf={tv.confidence:.2f} < {config.min_detection_confidence:.2f}"
@@ -292,6 +322,7 @@ def evaluate_camera_frame_observations(
     evidences_by_space: dict[str, list[VehicleSpaceEvidence]] = {sp.space_id: [] for sp in spaces}
     occluder_polys_by_space: dict[str, list[Polygon]] = {sp.space_id: [] for sp in spaces}
     ambiguous_polys_by_space: dict[str, list[Polygon]] = {sp.space_id: [] for sp in spaces}
+    veh_boxes_by_space: dict[str, list[tuple[float, float, float, float]]] = {sp.space_id: [] for sp in spaces}
 
     # Vehículos no proyectables también se verifican como oclusores/ambigüedades en píxeles.
     for u in batch.unprojectable:
@@ -322,10 +353,26 @@ def evaluate_camera_frame_observations(
             config=config,
         )
         v_box = box(*pv.original_bbox)
+        bx1, by1, bx2, by2 = pv.original_bbox
+        bw, bh = bx2 - bx1, by2 - by1
+        sr = config.external_occluder_box_shrink_ratio
+        shrunk_occ_box = (
+            box(bx1 + sr * bw, by1 + sr * bh, bx2 - sr * bw, by2)
+            if sr > 0.0
+            else v_box
+        )
         for sp_id, ev in assignments:
             evidences_by_space[sp_id].append(ev)
-            if ev.role in (VehicleMatchRole.PASSING_IN_LANE, VehicleMatchRole.EXTERNAL_OCCLUDER):
+            if ev.role in (VehicleMatchRole.PARKED_CANDIDATE, VehicleMatchRole.BOUNDARY_STRADDLING):
+                veh_boxes_by_space[sp_id].append(pv.original_bbox)
+            if ev.role == VehicleMatchRole.PASSING_IN_LANE:
                 inter = space_px_polys[sp_id].intersection(v_box)
+                if not inter.is_empty:
+                    occluder_polys_by_space[sp_id].append(inter)
+            elif ev.role == VehicleMatchRole.EXTERNAL_OCCLUDER:
+                # M6: contrae laterales y borde superior para descartar esquinas vacías de BBox 2D
+                # sin afectar vehículos en circulación ni oclusiones centrales reales.
+                inter = space_px_polys[sp_id].intersection(shrunk_occ_box)
                 if not inter.is_empty:
                     occluder_polys_by_space[sp_id].append(inter)
             elif ev.role == VehicleMatchRole.AMBIGUOUS_OVERLAP:
@@ -334,6 +381,31 @@ def evaluate_camera_frame_observations(
                     ambiguous_polys_by_space[sp_id].append(inter)
 
     motion_tracker.prune_stale(cam_id, frame_input.timestamp)
+
+    # Evaluación contextual de peatones (silueta ahusada, pies en el suelo, carril y duración).
+    ped_inputs = (
+        frame_input.tracked_pedestrians
+        if frame_input.tracked_pedestrians
+        else frame_input.raw_pedestrians
+    )
+    space_plane_polys: dict[str, Polygon] = {}
+    if ped_inputs:
+        for sp in spaces:
+            try:
+                sp_plane_polys[sp.space_id] = Polygon(sp.to_plane_polygon(mapper))
+            except Exception:
+                pass
+    ped_summaries = evaluate_pedestrians_for_spaces(
+        pedestrians=ped_inputs,
+        spaces=spaces,
+        space_px_polys=space_px_polys,
+        space_plane_polys=space_plane_polys,
+        lane_plane_polys=driving_lane_plane_polys,
+        vehicle_boxes_by_space=veh_boxes_by_space,
+        mapper=mapper,
+        frame_resolution=mapper.calibration.reference_resolution,
+        config=config,
+    )
 
     observations: dict[str, CameraSpaceObservation] = {}
     for sp in spaces:
@@ -345,11 +417,14 @@ def evaluate_camera_frame_observations(
 
         sp_poly = space_px_polys[sp.space_id]
         sp_area = max(1.0, float(sp_poly.area))
-        dyn_occ_ratio = (
+        veh_occ_ratio = (
             _clamp01(float(unary_union(occluder_polys_by_space[sp.space_id]).area) / sp_area)
             if occluder_polys_by_space[sp.space_id]
             else 0.0
         )
+        ped_sum = ped_summaries[sp.space_id]
+        ped_occ_ratio = ped_sum.effective_occluded_ratio
+        dyn_occ_ratio = _clamp01(veh_occ_ratio + ped_occ_ratio * (1.0 - veh_occ_ratio))
         amb_ratio = (
             _clamp01(float(unary_union(ambiguous_polys_by_space[sp.space_id]).area) / sp_area)
             if ambiguous_polys_by_space[sp.space_id]
@@ -360,6 +435,15 @@ def evaluate_camera_frame_observations(
         evs = tuple(evidences_by_space[sp.space_id])
         parked = [e for e in evs if e.role == VehicleMatchRole.PARKED_CANDIDATE]
         straddling = [e for e in evs if e.role == VehicleMatchRole.BOUNDARY_STRADDLING]
+        prior_status = (
+            prior_confirmed_statuses.get(sp.space_id)
+            if prior_confirmed_statuses is not None
+            else None
+        )
+        ped_shields_veh = bool(
+            (prior_status == OccupancyStatus.OCCUPIED or parked or straddling)
+            and ped_sum.union_silhouette_ratio >= config.pedestrian_vehicle_shield_min_silhouette
+        )
 
         local_discarded = list(discarded_global)
         if not sp.enabled or q_level == ObservationQualityLevel.NOT_OBSERVABLE:
@@ -381,6 +465,12 @@ def evaluate_camera_frame_observations(
                 discarded_reasons=tuple(local_discarded + ["espacio no observable o deshabilitado"]),
                 positive_evidence_eligible=False,
                 negative_evidence_eligible=False,
+                vehicle_occluded_ratio=veh_occ_ratio,
+                pedestrian_occluded_ratio=ped_occ_ratio,
+                pedestrian_raw_bbox_overlap_ratio=ped_sum.raw_bbox_overlap_ratio,
+                pedestrian_evidences=ped_sum.evidences,
+                pedestrian_shields_vehicle=ped_shields_veh,
+                unknown_reason_code=UnknownReasonCode.SPACE_NOT_OBSERVABLE,
             )
             continue
 
@@ -404,31 +494,55 @@ def evaluate_camera_frame_observations(
             and amb_ratio <= config.max_ambiguous_overlap_for_free
             and not parked
             and not straddling
+            and not ped_shields_veh
         )
+        reason_code = UnknownReasonCode.NONE
         if neg_eligible:
             free_ev = _clamp01(cam_score * (0.40 + 0.60 * instant_eff_vis))
         else:
             free_ev = 0.0
             if not parked and not straddling:
-                if instant_eff_vis < config.min_effective_visibility_for_free:
+                if ped_shields_veh:
+                    local_discarded.append(
+                        f"peatón ocultando plaza previamente ocupada (silueta={ped_sum.union_silhouette_ratio:.2f}); se evita falso FREE"
+                    )
+                    reason_code = UnknownReasonCode.PEDESTRIAN_OCCLUSION
+                elif instant_eff_vis < config.min_effective_visibility_for_free:
                     local_discarded.append(
                         f"visibilidad instantánea insuficiente para FREE ({instant_eff_vis:.2f} < {config.min_effective_visibility_for_free:.2f})"
                     )
+                    if ped_occ_ratio > max(veh_occ_ratio, 0.15):
+                        reason_code = UnknownReasonCode.PEDESTRIAN_OCCLUSION
+                    elif veh_occ_ratio >= 0.15:
+                        reason_code = UnknownReasonCode.VEHICLE_OCCLUSION
+                    else:
+                        reason_code = UnknownReasonCode.STATIC_OR_GEOMETRIC_OCCLUSION
                 if cam_score < config.min_free_camera_score:
                     local_discarded.append(
                         f"calidad cámara insuficiente para FREE ({cam_score:.2f} < {config.min_free_camera_score:.2f})"
                     )
+                    if reason_code == UnknownReasonCode.NONE:
+                        reason_code = UnknownReasonCode.LOW_CAMERA_OR_VISIBILITY_QUALITY
                 if amb_ratio > config.max_ambiguous_overlap_for_free:
                     local_discarded.append(
                         f"solapamiento ambiguo ({amb_ratio:.2f}) impide declarar FREE"
                     )
+                    if reason_code == UnknownReasonCode.NONE:
+                        reason_code = UnknownReasonCode.AMBIGUOUS_VEHICLE_OVERLAP
 
         if occ_ev >= config.occupy_enter_threshold:
             instant_status = OccupancyStatus.OCCUPIED
+            reason_code = UnknownReasonCode.NONE
         elif neg_eligible and free_ev >= config.free_enter_threshold:
             instant_status = OccupancyStatus.FREE
+            reason_code = UnknownReasonCode.NONE
         else:
             instant_status = OccupancyStatus.UNKNOWN
+            if reason_code == UnknownReasonCode.NONE:
+                if straddling:
+                    reason_code = UnknownReasonCode.AMBIGUOUS_VEHICLE_OVERLAP
+                else:
+                    reason_code = UnknownReasonCode.LOW_CAMERA_OR_VISIBILITY_QUALITY
 
         observations[sp.space_id] = CameraSpaceObservation(
             camera_id=cam_id,
@@ -448,6 +562,12 @@ def evaluate_camera_frame_observations(
             discarded_reasons=tuple(local_discarded),
             positive_evidence_eligible=pos_eligible,
             negative_evidence_eligible=neg_eligible,
+            vehicle_occluded_ratio=veh_occ_ratio,
+            pedestrian_occluded_ratio=ped_occ_ratio,
+            pedestrian_raw_bbox_overlap_ratio=ped_sum.raw_bbox_overlap_ratio,
+            pedestrian_evidences=ped_sum.evidences,
+            pedestrian_shields_vehicle=ped_shields_veh,
+            unknown_reason_code=reason_code,
         )
 
     return observations
@@ -489,14 +609,16 @@ def fuse_camera_observations(
         )
 
     # Pesos normalizados (promedio ponderado, NUNCA suma aditiva).
+    # Penaliza suavemente cámaras afectadas por peatones para que otra cámara limpia domine.
     occ_items: list[tuple[CameraSpaceObservation, float]] = []
     free_items: list[tuple[CameraSpaceObservation, float]] = []
     for obs in synced:
+        ped_pen = 1.0 - 0.45 * obs.pedestrian_occluded_ratio
         if obs.positive_evidence_eligible and obs.occupied_evidence > 0.0:
-            w_occ = max(0.20, obs.camera_quality_score) * (0.40 + 0.60 * obs.instant_effective_visible_ratio)
+            w_occ = max(0.20, obs.camera_quality_score) * (0.40 + 0.60 * obs.instant_effective_visible_ratio) * ped_pen
             occ_items.append((obs, w_occ))
         if obs.negative_evidence_eligible and obs.free_evidence > 0.0:
-            w_free = obs.camera_quality_score * (0.30 + 0.70 * obs.instant_effective_visible_ratio)
+            w_free = obs.camera_quality_score * (0.30 + 0.70 * obs.instant_effective_visible_ratio) * ped_pen
             free_items.append((obs, w_free))
 
     fused_occ = (
@@ -516,6 +638,8 @@ def fuse_camera_observations(
     has_contradiction = False
     contradiction_details: list[str] = []
     reasons: list[str] = []
+    primary_camera_id: str | None = None
+    unknown_reason = UnknownReasonCode.NONE
 
     if occ_claims and free_claims:
         best_occ_obs, best_occ_w = max(occ_claims, key=lambda it: it[1])
@@ -534,34 +658,52 @@ def fuse_camera_observations(
             free_strength = best_free_w * fused_free
             if abs(occ_strength - free_strength) < config.contradiction_dominance_margin:
                 instant_status = OccupancyStatus.UNKNOWN
+                unknown_reason = UnknownReasonCode.CAMERA_CONTRADICTION
                 reasons.append("contradicción entre cámaras fiables -> abstención UNKNOWN")
             elif occ_strength > free_strength:
                 instant_status = OccupancyStatus.OCCUPIED
+                primary_camera_id = best_occ_obs.camera_id
                 reasons.append(f"contradicción resuelta a favor de {best_occ_obs.camera_id} (mayor fiabilidad)")
             else:
                 instant_status = OccupancyStatus.FREE
+                primary_camera_id = best_free_obs.camera_id
                 reasons.append(f"contradicción resuelta a favor de {best_free_obs.camera_id} (mayor fiabilidad)")
         else:
             # Una cámara confiable domina sobre una cámara de baja calidad.
             if best_occ_w >= best_free_w:
                 instant_status = OccupancyStatus.OCCUPIED
+                primary_camera_id = best_occ_obs.camera_id
                 reasons.append(f"cámara {best_occ_obs.camera_id} domina sobre evidencia débil de {best_free_obs.camera_id}")
             else:
                 instant_status = OccupancyStatus.FREE
+                primary_camera_id = best_free_obs.camera_id
                 reasons.append(f"cámara {best_free_obs.camera_id} domina sobre evidencia débil de {best_occ_obs.camera_id}")
     elif fused_occ >= config.occupy_enter_threshold:
         instant_status = OccupancyStatus.OCCUPIED
+        if occ_items:
+            primary_camera_id = max(occ_items, key=lambda it: it[1])[0].camera_id
         reasons.append(f"evidencia de ocupación ({fused_occ:.2f})")
     elif free_claims and fused_free >= config.free_enter_threshold:
         instant_status = OccupancyStatus.FREE
+        primary_camera_id = max(free_claims, key=lambda it: it[1])[0].camera_id
         reasons.append(f"espacio visible sin vehículos ({fused_free:.2f})")
     else:
         instant_status = OccupancyStatus.UNKNOWN
+        best_obs = max(synced, key=lambda o: o.camera_quality_score)
+        primary_camera_id = best_obs.camera_id
+        unknown_reason = best_obs.unknown_reason_code
+        if unknown_reason == UnknownReasonCode.NONE:
+            unknown_reason = UnknownReasonCode.LOW_CAMERA_OR_VISIBILITY_QUALITY
         reasons.append("evidencia insuficiente para decidir")
 
     all_evs = tuple(ev for obs in synced for ev in obs.vehicle_evidences)
+    all_ped_evs = tuple(pev for obs in synced for pev in obs.pedestrian_evidences)
     max_q = max(obs.camera_quality_score * (0.4 + 0.6 * obs.instant_effective_visible_ratio) for obs in synced)
     contributing = tuple(obs.camera_id for obs in synced)
+    best_synced = max(synced, key=lambda o: o.instant_effective_visible_ratio)
+    any_shields = (instant_status == OccupancyStatus.UNKNOWN) and any(
+        o.pedestrian_shields_vehicle for o in synced
+    )
 
     return FusedSpaceObservation(
         global_space_id=global_space_id,
@@ -577,4 +719,10 @@ def fuse_camera_observations(
         discarded_cameras=tuple(discarded),
         vehicle_evidences=all_evs,
         reasons=tuple(reasons),
+        pedestrian_evidences=all_ped_evs,
+        pedestrian_occluded_ratio=best_synced.pedestrian_occluded_ratio,
+        vehicle_occluded_ratio=best_synced.vehicle_occluded_ratio,
+        pedestrian_shields_vehicle=any_shields,
+        primary_camera_id=primary_camera_id,
+        unknown_reason_code=unknown_reason,
     )

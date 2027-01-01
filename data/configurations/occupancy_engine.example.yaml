@@ -19,6 +19,9 @@ boundary_contact_threshold: 0.20
 min_parked_association_score: 0.48
 host_dominance_margin: 0.15
 min_bbox_overlap_for_interaction: 0.08
+stationary_high_overlap_bbox_threshold: 0.70
+stationary_high_overlap_contact_min: 0.30
+stationary_high_overlap_dominance_margin: 0.25
 
 # Cinemática y trayectoria de tracks (señal para circulación vs estacionamiento)
 motion_window_seconds: 1.5
@@ -31,6 +34,7 @@ max_stationary_displacement_plane: 18.0
 min_free_camera_score: 0.55
 min_effective_visibility_for_free: 0.60
 max_ambiguous_overlap_for_free: 0.20
+external_occluder_box_shrink_ratio: 0.15
 
 # Fusión multicámara normalizada y contradicciones
 max_sync_time_delta_seconds: 1.0
@@ -47,3 +51,4 @@ min_seconds_to_occupy: 0.6
 min_frames_to_free: 4
 min_seconds_to_free: 1.2
 max_hold_without_evidence_seconds: 5.0
+max_unknown_streak_grace_frames: 2

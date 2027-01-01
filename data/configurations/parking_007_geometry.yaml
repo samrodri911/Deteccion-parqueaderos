@@ -35,7 +35,7 @@ calibration:
     pixels_per_unit: 1.0
   notes: Fila intermedia izquierda con líneas blancas visibles (854x480).
 spaces:
-- space_id: M01
+- space_id: S01
   camera_id: parking_007
   enabled: true
   origin: observed
@@ -43,16 +43,35 @@ spaces:
   - 854
   - 480
   polygon_normalized:
-  - - 0.01171
+  - - 0.02459
+    - 0.70625
+  - - 0.007026
+    - 0.783333
+  - - 0.094848
+    - 0.78125
+  - - 0.105386
+    - 0.70625
+  - - 0.026932
+    - 0.70625
+- space_id: S02
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.098361
+    - 0.78125
+  - - 0.188525
     - 0.775
+  - - 0.181499
+    - 0.70625
+  - - 0.108899
+    - 0.70625
   - - 0.096019
-    - 0.775
-  - - 0.111241
-    - 0.608333
-  - - 0.032787
-    - 0.608333
-  notes: Cajón con líneas blancas visibles en parking_007
-- space_id: M02
+    - 0.779167
+- space_id: S03
   camera_id: parking_007
   enabled: true
   origin: observed
@@ -60,16 +79,15 @@ spaces:
   - 854
   - 480
   polygon_normalized:
-  - - 0.096019
+  - - 0.188525
     - 0.775
-  - - 0.185012
-    - 0.775
-  - - 0.177986
-    - 0.608333
-  - - 0.111241
-    - 0.608333
-  notes: Cajón con líneas blancas visibles en parking_007
-- space_id: M03
+  - - 0.277518
+    - 0.770833
+  - - 0.261124
+    - 0.69375
+  - - 0.188525
+    - 0.704167
+- space_id: S04
   camera_id: parking_007
   enabled: true
   origin: observed
@@ -77,33 +95,15 @@ spaces:
   - 854
   - 480
   polygon_normalized:
-  - - 0.185012
-    - 0.775
-  - - 0.275176
-    - 0.775
-  - - 0.245902
-    - 0.608333
-  - - 0.177986
-    - 0.608333
-  notes: Cajón con líneas blancas visibles en parking_007
-- space_id: M04
-  camera_id: parking_007
-  enabled: true
-  origin: observed
-  reference_resolution:
-  - 854
-  - 480
-  polygon_normalized:
-  - - 0.275176
-    - 0.775
+  - - 0.276347
+    - 0.772917
   - - 0.362998
-    - 0.775
-  - - 0.313817
-    - 0.608333
-  - - 0.245902
-    - 0.608333
-  notes: Cajón con líneas blancas visibles en parking_007
-- space_id: M05
+    - 0.754167
+  - - 0.332553
+    - 0.683333
+  - - 0.271663
+    - 0.695833
+- space_id: S05
   camera_id: parking_007
   enabled: true
   origin: observed
@@ -111,15 +111,728 @@ spaces:
   - 854
   - 480
   polygon_normalized:
+  - - 0.339578
+    - 0.691667
+  - - 0.409836
+    - 0.683333
+  - - 0.448478
+    - 0.754167
   - - 0.362998
-    - 0.775
-  - - 0.454333
-    - 0.775
-  - - 0.384075
+    - 0.758333
+- space_id: S06
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.418033
+    - 0.685417
+  - - 0.483607
+    - 0.672917
+  - - 0.532787
+    - 0.7375
+  - - 0.448478
+    - 0.754167
+  - - 0.422717
+    - 0.6875
+- space_id: S07
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.537471
+    - 0.735417
+  - - 0.613583
+    - 0.73125
+  - - 0.551522
+    - 0.666667
+  - - 0.484778
+    - 0.675
+  - - 0.538642
+    - 0.7375
+- space_id: S08
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.613583
+    - 0.729167
+  - - 0.689696
+    - 0.71875
+  - - 0.622951
+    - 0.652083
+  - - 0.552693
+    - 0.660417
+- space_id: S09
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.696721
+    - 0.720833
+  - - 0.758782
+    - 0.70625
+  - - 0.673302
+    - 0.64375
+  - - 0.628806
+    - 0.647917
+- space_id: S10
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.761124
+    - 0.70625
+  - - 0.825527
+    - 0.69375
+  - - 0.752927
+    - 0.641667
+  - - 0.673302
+    - 0.641667
+- space_id: S11
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.830211
+    - 0.69375
+  - - 0.861827
+    - 0.683333
+  - - 0.802108
+    - 0.639583
+  - - 0.762295
+    - 0.64375
+- space_id: S12
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.070258
+    - 0.935417
+  - - 0.062061
+    - 0.989583
+  - - 0.190867
+    - 0.989583
+  - - 0.192037
+    - 0.935417
+  - - 0.0726
+    - 0.935417
+- space_id: S13
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.193208
+    - 0.933333
+  - - 0.309133
+    - 0.93125
+  - - 0.325527
+    - 0.991667
+  - - 0.193208
+    - 0.9875
+- space_id: S14
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.327869
+    - 0.9875
+  - - 0.461358
+    - 0.989583
+  - - 0.422717
+    - 0.914583
+  - - 0.305621
+    - 0.927083
+- space_id: S15
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.466042
+    - 0.985417
+  - - 0.590164
+    - 0.9875
+  - - 0.526932
+    - 0.897917
+  - - 0.42623
+    - 0.908333
+- space_id: S16
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.598361
+    - 0.983333
+  - - 0.728337
+    - 0.985417
+  - - 0.640515
+    - 0.875
+  - - 0.525761
+    - 0.89375
+- space_id: S17
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.735363
+    - 0.983333
+  - - 0.840749
+    - 0.970833
+  - - 0.744731
+    - 0.85625
+  - - 0.647541
+    - 0.870833
+- space_id: S18
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.845433
+    - 0.966667
+  - - 0.949649
+    - 0.945833
+  - - 0.806792
+    - 0.829167
+  - - 0.750585
+    - 0.85
+- space_id: S19
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.957845
+    - 0.94375
+  - - 0.995316
+    - 0.8875
+  - - 0.877049
+    - 0.8125
+  - - 0.812646
+    - 0.833333
+- space_id: S20
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.057377
+    - 0.9875
+  - - 0.002342
+    - 0.98125
+  - - 0.002342
+    - 0.904167
+  - - 0.057377
+    - 0.908333
+  - - 0.06089
+    - 0.985417
+- space_id: S21
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.031616
+    - 0.702083
+  - - 0.044496
+    - 0.647917
+  - - 0.112412
+    - 0.660417
+  - - 0.106557
+    - 0.710417
+- space_id: S22
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.113583
+    - 0.664583
+  - - 0.180328
+    - 0.654167
+  - - 0.183841
+    - 0.70625
+  - - 0.111241
+    - 0.710417
+- space_id: S23
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.186183
+    - 0.65625
+  - - 0.245902
+    - 0.652083
+  - - 0.258782
+    - 0.691667
+  - - 0.192037
+    - 0.704167
+- space_id: S24
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.263466
+    - 0.695833
+  - - 0.338407
+    - 0.6875
+  - - 0.307963
+    - 0.645833
+  - - 0.245902
+    - 0.65
+- space_id: S25
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.340749
+    - 0.685417
+  - - 0.399297
+    - 0.685417
+  - - 0.371194
+    - 0.63125
+  - - 0.314988
+    - 0.641667
+- space_id: S26
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.411007
+    - 0.68125
+  - - 0.484778
+    - 0.672917
+  - - 0.443794
+    - 0.63125
+  - - 0.373536
+    - 0.633333
+- space_id: S27
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.482436
+    - 0.666667
+  - - 0.551522
+    - 0.660417
+  - - 0.492974
+    - 0.6125
+  - - 0.447307
+    - 0.625
+- space_id: S28
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.555035
+    - 0.6625
+  - - 0.596019
+    - 0.652083
+  - - 0.538642
+    - 0.604167
+  - - 0.490632
+    - 0.614583
+- space_id: S29
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.604215
+    - 0.654167
+  - - 0.659251
+    - 0.64375
+  - - 0.590164
+    - 0.604167
+  - - 0.548009
+    - 0.60625
+- space_id: S30
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.662763
+    - 0.647917
+  - - 0.686183
+    - 0.64375
+  - - 0.628806
     - 0.608333
-  - - 0.313817
-    - 0.608333
-  notes: Cajón con líneas blancas visibles en parking_007
+  - - 0.605386
+    - 0.610417
+- space_id: S31
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.688525
+    - 0.6375
+  - - 0.744731
+    - 0.6375
+  - - 0.683841
+    - 0.577083
+  - - 0.632319
+    - 0.595833
+- space_id: S32
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.748244
+    - 0.639583
+  - - 0.784543
+    - 0.625
+  - - 0.730679
+    - 0.583333
+  - - 0.688525
+    - 0.58125
+- space_id: S33
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.022248
+    - 0.572917
+  - - 0.007026
+    - 0.602083
+  - - 0.066745
+    - 0.597917
+  - - 0.077283
+    - 0.570833
+  - - 0.019906
+    - 0.570833
+- space_id: S34
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.069087
+    - 0.6
+  - - 0.124122
+    - 0.6
+  - - 0.131148
+    - 0.5625
+  - - 0.083138
+    - 0.56875
+- space_id: S35
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.127635
+    - 0.602083
+  - - 0.18267
+    - 0.591667
+  - - 0.179157
+    - 0.558333
+  - - 0.13466
+    - 0.558333
+- space_id: S36
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.183841
+    - 0.59375
+  - - 0.241218
+    - 0.591667
+  - - 0.230679
+    - 0.55625
+  - - 0.177986
+    - 0.560417
+- space_id: S37
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.249415
+    - 0.595833
+  - - 0.302108
+    - 0.585417
+  - - 0.286885
+    - 0.554167
+  - - 0.230679
+    - 0.554167
+- space_id: S38
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.302108
+    - 0.591667
+  - - 0.35363
+    - 0.585417
+  - - 0.331382
+    - 0.55
+  - - 0.29274
+    - 0.547917
+- space_id: S39
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.354801
+    - 0.585417
+  - - 0.411007
+    - 0.572917
+  - - 0.394614
+    - 0.55625
+  - - 0.339578
+    - 0.55
+- space_id: S40
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.416862
+    - 0.577083
+  - - 0.462529
+    - 0.570833
+  - - 0.434426
+    - 0.541667
+  - - 0.393443
+    - 0.55
+- space_id: S41
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.464871
+    - 0.575
+  - - 0.522248
+    - 0.570833
+  - - 0.485948
+    - 0.539583
+  - - 0.442623
+    - 0.541667
+- space_id: S42
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.523419
+    - 0.570833
+  - - 0.571429
+    - 0.566667
+  - - 0.532787
+    - 0.529167
+  - - 0.494145
+    - 0.539583
+- space_id: S43
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.574941
+    - 0.570833
+  - - 0.620609
+    - 0.558333
+  - - 0.579625
+    - 0.53125
+  - - 0.546838
+    - 0.53125
+- space_id: S44
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.622951
+    - 0.560417
+  - - 0.659251
+    - 0.558333
+  - - 0.625293
+    - 0.525
+  - - 0.592506
+    - 0.53125
+- space_id: S45
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.665105
+    - 0.558333
+  - - 0.706089
+    - 0.554167
+  - - 0.672131
+    - 0.525
+  - - 0.63466
+    - 0.529167
+- space_id: S46
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.711944
+    - 0.554167
+  - - 0.750585
+    - 0.545833
+  - - 0.710773
+    - 0.522917
+  - - 0.680328
+    - 0.527083
+- space_id: S47
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.763466
+    - 0.547917
+  - - 0.799766
+    - 0.539583
+  - - 0.747073
+    - 0.516667
+  - - 0.711944
+    - 0.520833
+- space_id: S48
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.803279
+    - 0.541667
+  - - 0.833724
+    - 0.53125
+  - - 0.800937
+    - 0.516667
+  - - 0.769321
+    - 0.51875
+- space_id: S49
+  camera_id: parking_007
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 854
+  - 480
+  polygon_normalized:
+  - - 0.838407
+    - 0.533333
+  - - 0.864169
+    - 0.529167
+  - - 0.823185
+    - 0.510417
+  - - 0.803279
+    - 0.510417
 zones:
 - zone_id: LANE_MID
   camera_id: parking_007

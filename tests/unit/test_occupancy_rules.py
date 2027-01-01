@@ -199,3 +199,75 @@ def test_multicamera_fusion_consistent_contradictory_and_reliable_vs_weak() -> N
     fused_asym = fuse_camera_observations("G1", [o1, o2_weak], timestamp=1.0, frame_id=0, config=cfg)
     assert fused_asym.instant_status == OccupancyStatus.OCCUPIED
     assert fused_asym.has_contradiction is False
+
+
+def test_m3_stationary_high_overlap_requires_confirmed_stationary_and_outside_lane() -> None:
+    cfg = OccupancyConfig(min_motion_eval_seconds=0.35, primary_contact_threshold=0.45)
+    res, mapper, spaces, px_polys, lane_polys = _setup_two_spaces_and_lane("cam_1")
+    p4 = {
+        ("cam_1", "S1"): _p4_eval("cam_1", "S1"),
+        ("cam_1", "S2"): _p4_eval("cam_1", "S2"),
+    }
+
+    # Auto cuya caja cubre casi todo S1 (100..300, 100..250) pero cuyo borde inferior
+    # sobresale hacia y=266: con 5 puntos originales lower_band_left/right suman
+    # 1.2/3.8 = 0.316 (en [0.30, 0.45)) y bbox_overlap=0.87.
+    edge_car_t0 = TrackedVehicle(1, "cam_1", 2, "car", 0.90, (110.0, 105.0, 290.0, 266.0), 0, 0.0, res, TrackState.ACTIVE)
+    edge_car_t1 = TrackedVehicle(1, "cam_1", 2, "car", 0.90, (110.0, 105.0, 290.0, 266.0), 5, 0.5, res, TrackState.ACTIVE)
+
+    # 1. Cinemática insuficiente (solo t=0.0, ni is_moving ni is_stationary) -> NO promovido
+    mt_short = TrackMotionTracker(cfg)
+    obs_short = evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 0, 0.0, (edge_car_t0,)),
+        spaces, px_polys, lane_polys, mapper, p4, mt_short, {("cam_1", "S1"): "G1"}, cfg,
+    )["S1"]
+    assert all(e.role != VehicleMatchRole.PARKED_CANDIDATE for e in obs_short.vehicle_evidences)
+
+    # 2. Confirmado estacionario (t=0.5s >= 0.35s) pero con centro inferior en DRIVING_LANE -> NO promovido
+    mt_lane = TrackMotionTracker(cfg)
+    evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 0, 0.0, (edge_car_t0,)),
+        spaces, px_polys, lane_polys, mapper, p4, mt_lane, {("cam_1", "S1"): "G1"}, cfg,
+    )
+    obs_lane = evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 5, 0.5, (edge_car_t1,)),
+        spaces, px_polys, lane_polys, mapper, p4, mt_lane, {("cam_1", "S1"): "G1"}, cfg,
+    )["S1"]
+    assert all(e.role != VehicleMatchRole.PARKED_CANDIDATE for e in obs_lane.vehicle_evidences)
+
+    # 3. Confirmado estacionario FUERA de carril (sin lane_polys) -> promovido a PARKED_CANDIDATE
+    mt_ok = TrackMotionTracker(cfg)
+    evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 0, 0.0, (edge_car_t0,)),
+        spaces, px_polys, [], mapper, p4, mt_ok, {("cam_1", "S1"): "G1"}, cfg,
+    )
+    obs_ok = evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 5, 0.5, (edge_car_t1,)),
+        spaces, px_polys, [], mapper, p4, mt_ok, {("cam_1", "S1"): "G1"}, cfg,
+    )["S1"]
+    assert any(e.role == VehicleMatchRole.PARKED_CANDIDATE for e in obs_ok.vehicle_evidences)
+
+
+def test_m6_shrunk_external_occluder_preserves_real_occlusion() -> None:
+    res, mapper, spaces, px_polys, _ = _setup_two_spaces_and_lane("cam_1")
+    p4 = {
+        ("cam_1", "S1"): _p4_eval("cam_1", "S1"),
+        ("cam_1", "S2"): _p4_eval("cam_1", "S2"),
+    }
+    # Auto estacionado en S1 cuya esquina derecha apenas roza S2 (borde vacío de BBox 2D).
+    car_corner = TrackedVehicle(1, "cam_1", 2, "car", 0.90, (120.0, 120.0, 325.0, 240.0), 0, 0.0, res, TrackState.ACTIVE)
+    cfg_shrink = OccupancyConfig(external_occluder_box_shrink_ratio=0.15)
+    obs_s2 = evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 0, 0.0, (car_corner,)),
+        spaces, px_polys, [], mapper, p4, TrackMotionTracker(cfg_shrink), {("cam_1", "S1"): "G1", ("cam_1", "S2"): "G2"}, cfg_shrink,
+    )["S2"]
+    assert obs_s2.dynamic_occluded_ratio == 0.0
+    assert obs_s2.instant_status == OccupancyStatus.FREE
+
+    # Auto estacionado cubriendo realmente el centro de S2 -> oclusión sigue descontando visibilidad.
+    car_big = TrackedVehicle(2, "cam_1", 2, "car", 0.90, (100.0, 100.0, 460.0, 245.0), 0, 0.0, res, TrackState.ACTIVE)
+    obs_s2_real = evaluate_camera_frame_observations(
+        CameraFrameInput("cam_1", 0, 0.0, (car_big,)),
+        spaces, px_polys, [], mapper, p4, TrackMotionTracker(cfg_shrink), {("cam_1", "S1"): "G1", ("cam_1", "S2"): "G2"}, cfg_shrink,
+    )["S2"]
+    assert obs_s2_real.dynamic_occluded_ratio > 0.30

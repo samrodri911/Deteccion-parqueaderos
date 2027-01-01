@@ -123,3 +123,35 @@ def test_regressive_and_non_finite_timestamps_ignored_safely() -> None:
     st_nan, tr_nan = stab.update_space(_fused(OccupancyStatus.OCCUPIED, math.nan, 12, occ=0.9), locals_ref, 1.0)
     assert st_nan.status == OccupancyStatus.FREE
     assert tr_nan is None
+
+
+def test_m1_opposite_evidence_invalidates_free_and_keeps_grace_streak() -> None:
+    cfg = OccupancyConfig(
+        min_frames_to_occupy=3,
+        min_seconds_to_occupy=0.6,
+        min_frames_to_free=2,
+        min_seconds_to_free=0.4,
+        max_unknown_streak_grace_frames=2,
+    )
+    stab = TemporalStabilizer(cfg)
+    locals_ref = (("cam_1", "S1"),)
+
+    stab.update_space(_fused(OccupancyStatus.FREE, 0.0, 0, free=0.9), locals_ref, 1.0)
+    st_free, _ = stab.update_space(_fused(OccupancyStatus.FREE, 0.5, 1, free=0.9), locals_ref, 1.0)
+    assert st_free.status == OccupancyStatus.FREE
+    last_free_ts = st_free.last_reliable_timestamp
+
+    # 1 frame OCCUPIED fuerte NO renueva last_reliable_timestamp de FREE
+    st_o1, _ = stab.update_space(_fused(OccupancyStatus.OCCUPIED, 1.0, 2, occ=0.90), locals_ref, 1.0)
+    assert st_o1.last_reliable_timestamp == last_free_ts
+
+    # 1 frame UNKNOWN breve NO reinicia la racha OCCUPIED (gracia = 2)
+    stab.update_space(_fused(OccupancyStatus.UNKNOWN, 1.2, 3), locals_ref, 0.2)
+    # 2.º frame OCCUPIED fuerte -> degrada FREE -> UNKNOWN mientras completa confirmación
+    st_o2, _ = stab.update_space(_fused(OccupancyStatus.OCCUPIED, 1.4, 4, occ=0.90), locals_ref, 1.0)
+    assert st_o2.status == OccupancyStatus.UNKNOWN
+
+    # 3.er frame OCCUPIED cumpliendo >=0.6s desde t=1.0 -> confirma OCCUPIED
+    st_o3, tr_o3 = stab.update_space(_fused(OccupancyStatus.OCCUPIED, 1.7, 5, occ=0.90), locals_ref, 1.0)
+    assert st_o3.status == OccupancyStatus.OCCUPIED
+    assert tr_o3 is not None and tr_o3.new_status == OccupancyStatus.OCCUPIED

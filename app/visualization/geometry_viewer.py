@@ -700,3 +700,201 @@ def render_side_by_side_comparison(
 
     sep = np.full((target_h, separator_px, 3), 240, dtype=np.uint8)
     return np.hstack((left_image, sep, right_resized))
+
+
+def render_detected_lines_overlay(
+    image: np.ndarray,
+    segments: list[object],
+    dismissed_ids: set[int] | frozenset[int] = frozenset(),
+    alpha: float = 0.75,
+) -> np.ndarray:
+    """Dibuja guías lineales detectadas (M2) con color según rol estructural."""
+    overlay = image.copy()
+    for seg in segments:
+        seg_id = getattr(seg, "segment_id", -1)
+        if seg_id in dismissed_ids:
+            continue
+        role_val = getattr(getattr(seg, "role", None), "value", "other_guide")
+        if role_val == "row_rail_candidate":
+            color = (0, 220, 255)  # amarillo-cian
+            thick = 2
+        elif role_val == "divider_candidate":
+            color = (255, 190, 0)  # cian-azul brillante
+            thick = 1
+        else:
+            color = (160, 160, 160)
+            thick = 1
+        p1 = tuple(int(round(v)) for v in getattr(seg, "p1_px"))
+        p2 = tuple(int(round(v)) for v in getattr(seg, "p2_px"))
+        cv2.line(overlay, p1, p2, color, thick, cv2.LINE_AA)
+    return cv2.addWeighted(overlay, alpha, image, 1.0 - alpha, 0.0)
+
+
+def render_proposals_overlay(
+    image: np.ndarray,
+    proposals: list[object],
+    resolution: tuple[int, int],
+    selected_space_id: str | None = None,
+) -> np.ndarray:
+    """Renderiza propuestas ``PROPOSED`` e ``INVALID`` diferenciándolas por nivel de confianza."""
+    canvas = image.copy()
+    for prop in proposals:
+        status_val = getattr(getattr(prop, "status", None), "value", "proposed")
+        if status_val == "rejected":
+            continue
+        tier_val = getattr(getattr(prop, "confidence_tier", None), "value", "medium")
+        space = getattr(prop, "space")
+        poly_px = space.to_pixel_polygon(resolution)
+        if len(poly_px) < 3:
+            continue
+        if status_val == "invalid":
+            color = (0, 0, 255)
+            badge = "!"
+        elif space.space_id == selected_space_id:
+            color = (0, 255, 255)
+            badge = tier_val[0].upper()
+        elif tier_val == "high":
+            color = (0, 235, 160)
+            badge = "H"
+        elif tier_val == "low":
+            color = (0, 140, 255)
+            badge = "L"
+        else:
+            color = (255, 200, 0)
+            badge = "M"
+        _draw_dashed_polygon(canvas, poly_px, color, thickness=2)
+        cx, cy = polygon_center(poly_px)
+        tag = f"{space.space_id}[{badge}]"
+        _draw_label(canvas, tag, (int(round(cx)) - 18, int(round(cy))), color, scale=0.42)
+    return canvas
+
+
+def render_perspective_families_overlay(
+    image: np.ndarray,
+    segments: list[object],
+    families: list[object],
+) -> np.ndarray:
+    """Dibuja segmentos coloreados por familia proyectiva y rayos tenues hacia su punto de fuga."""
+    palette = [
+        (0, 255, 130),
+        (255, 180, 0),
+        (255, 80, 220),
+        (0, 210, 255),
+    ]
+    h, w = image.shape[:2]
+    ray_layer = image.copy()
+    canvas = image.copy()
+
+    fam_by_id = {int(getattr(f, "family_id", -1)): f for f in families}
+    drawn_rays: dict[int, int] = {}
+
+    for seg in segments:
+        fid = int(getattr(seg, "family_id", -1))
+        color = palette[fid % len(palette)] if fid >= 0 else (140, 140, 140)
+        p1 = tuple(int(round(v)) for v in getattr(seg, "p1_px"))
+        p2 = tuple(int(round(v)) for v in getattr(seg, "p2_px"))
+        thick = 2 if fid >= 0 else 1
+        cv2.line(canvas, p1, p2, color, thick, cv2.LINE_AA)
+
+        # Rayos guía tenues hacia el punto de fuga para hasta 4 segmentos representativos por familia.
+        if fid >= 0 and fid in fam_by_id and drawn_rays.get(fid, 0) < 4:
+            vp_h = getattr(fam_by_id[fid], "vanishing_point_homog", None)
+            if vp_h is not None:
+                vx, vy, vw = float(vp_h[0]), float(vp_h[1]), float(vp_h[2])
+                mx, my = getattr(seg, "midpoint_px")
+                rx, ry = vx - vw * mx, vy - vw * my
+                rn = (rx * rx + ry * ry) ** 0.5
+                if rn > 1e-6:
+                    dx, dy = rx / rn, ry / rn
+                    end_pt = (int(round(mx + dx * 220.0)), int(round(my + dy * 220.0)))
+                    cv2.line(ray_layer, (int(round(mx)), int(round(my))), end_pt, color, 1, cv2.LINE_AA)
+                    drawn_rays[fid] = drawn_rays.get(fid, 0) + 1
+
+    canvas = cv2.addWeighted(ray_layer, 0.30, canvas, 0.70, 0.0)
+    for fid, fam in fam_by_id.items():
+        vp_px = getattr(fam, "vanishing_point_px", None)
+        if vp_px is not None:
+            px, py = vp_px
+            if 0.0 <= px < float(w) and 0.0 <= py < float(h):
+                color = palette[fid % len(palette)]
+                cv2.circle(canvas, (int(round(px)), int(round(py))), 7, color, 2, cv2.LINE_AA)
+                cv2.drawMarker(canvas, (int(round(px)), int(round(py))), color, cv2.MARKER_TILTED_CROSS, 12, 2)
+    return canvas
+
+
+def render_rejected_lines_overlay(
+    image: np.ndarray,
+    rejected_segments: list[object],
+) -> np.ndarray:
+    """Visualiza segmentos descartados codificados por ``LineRejectionReason``."""
+    color_map = {
+        "outside_search_roi": (140, 140, 140),
+        "inside_excluded_ground_zone": (255, 0, 255),
+        "dark_crack_or_joint": (0, 0, 255),
+        "asymmetric_step_edge": (0, 130, 255),
+        "too_short_after_clip": (120, 120, 200),
+        "incompatible_perspective_family": (255, 220, 0),
+        "contextual_row_rejection": (0, 255, 255),
+    }
+    canvas = image.copy()
+    for seg in rejected_segments:
+        r_val = getattr(getattr(seg, "reason", None), "value", "unknown")
+        color = color_map.get(r_val, (180, 180, 180))
+        p1 = tuple(int(round(v)) for v in getattr(seg, "p1_px"))
+        p2 = tuple(int(round(v)) for v in getattr(seg, "p2_px"))
+        cv2.line(canvas, p1, p2, color, 2, cv2.LINE_AA)
+    return canvas
+
+
+def render_snap_preview(
+    image: np.ndarray,
+    snap_result: object,
+) -> np.ndarray:
+    """Dibuja la retícula del destino de snapping (M4) o el motivo de rechazo."""
+    canvas = image.copy()
+    snapped = bool(getattr(snap_result, "snapped", False))
+    rejected = getattr(snap_result, "rejected_reason", None)
+    px, py = getattr(snap_result, "point_px", (0.0, 0.0))
+    pt = (int(round(px)), int(round(py)))
+
+    guide = getattr(snap_result, "guide_segment_px", None)
+    if snapped and guide is not None:
+        g1 = (int(round(guide[0][0])), int(round(guide[0][1])))
+        g2 = (int(round(guide[1][0])), int(round(guide[1][1])))
+        cv2.line(canvas, g1, g2, (0, 255, 160), 1, cv2.LINE_AA)
+
+    if snapped:
+        kind = getattr(getattr(snap_result, "target_kind", None), "value", "snap")
+        cv2.circle(canvas, pt, 8, (0, 255, 160), 2, cv2.LINE_AA)
+        cv2.drawMarker(canvas, pt, (0, 255, 160), cv2.MARKER_CROSS, 12, 1)
+        _draw_label(canvas, kind, (pt[0] + 10, max(18, pt[1] - 6)), (0, 255, 160), scale=0.40)
+    elif rejected:
+        cv2.circle(canvas, pt, 7, (0, 80, 255), 2, cv2.LINE_AA)
+        _draw_label(canvas, str(rejected), (pt[0] + 10, max(18, pt[1] - 6)), (0, 120, 255), scale=0.40)
+    return canvas
+
+
+def render_calibration_diagnosis_overlay(
+    image: np.ndarray,
+    diagnosis: object,
+) -> np.ndarray:
+    """Visualiza el convex hull de calibración y los vectores de error de reproyección (M6)."""
+    canvas = image.copy()
+    hull_pts = getattr(diagnosis, "calibration_hull_px", ())
+    if hull_pts and len(hull_pts) >= 3:
+        arr = np.asarray([(int(round(x)), int(round(y))) for x, y in hull_pts], dtype=np.int32)
+        cv2.polylines(canvas, [arr], isClosed=True, color=(255, 0, 255), thickness=2, lineType=cv2.LINE_AA)
+
+    for res in getattr(diagnosis, "point_residuals", ()):
+        ox, oy = getattr(res, "image_point_px")
+        rx, ry = getattr(res, "reprojected_point_px")
+        err = float(getattr(res, "error_px"))
+        is_val = bool(getattr(res, "is_validation_point"))
+        color = (0, 165, 255) if is_val else (255, 0, 255)
+        p_orig = (int(round(ox)), int(round(oy)))
+        p_rep = (int(round(rx)), int(round(ry)))
+        cv2.circle(canvas, p_orig, 5, color, -1)
+        cv2.line(canvas, p_orig, p_rep, (0, 255, 255), 2, cv2.LINE_AA)
+        tag = f"V:{err:.1f}px" if is_val else f"C:{err:.1f}px"
+        _draw_label(canvas, tag, (p_orig[0] + 7, max(18, p_orig[1] - 4)), color, scale=0.40)
+    return canvas

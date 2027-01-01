@@ -24,10 +24,12 @@ class ContactType(str, Enum):
 
 
 class ValidationSeverity(str, Enum):
-    """Diferencia entre errores que bloquean guardado y advertencias revisables."""
+    """Clasifica hallazgos geométricos en cuatro niveles sin modificar los polígonos."""
 
     ERROR = "error"
     WARNING = "warning"
+    INFO = "info"
+    VALID = "valid"
 
 
 class SpaceOrigin(str, Enum):

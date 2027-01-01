@@ -14,7 +14,10 @@ from app.camera.camera_source import OpenCVCameraSource
 from app.common.enums import SourceType
 from app.common.models.camera import CameraConfig
 from app.config.logging_config import setup_logging
+from app.geometry.assistant_session import AssistantSession
 from app.geometry.geometry_manager import load_camera_geometry
+from app.geometry.versioning import compare_geometry_versions, resolve_safe_output_path
+from app.visualization.assistant_annotator import VisualAnnotationAssistant
 from app.visualization.polygon_annotator import PolygonAnnotator
 
 _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".tif", ".tiff"}
@@ -46,7 +49,7 @@ def _load_reference_image(source_path: str, camera_id: str, frame_index: int):
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Herramienta interactiva OpenCV para calibración y polígonos (Fase 3)."
+        description="Herramienta interactiva OpenCV semiautomática para calibración y polígonos."
     )
     parser.add_argument("--source", required=True, help="Ruta de video local o imagen estática.")
     parser.add_argument("--camera-id", default="cam_01", help="ID de la cámara.")
@@ -55,29 +58,80 @@ def main() -> int:
     parser.add_argument("--frame-index", type=int, default=0, help="Índice del fotograma (solo videos).")
     parser.add_argument("--plane-width", type=int, default=900, help="Ancho de salida del plano de referencia.")
     parser.add_argument("--plane-height", type=int, default=600, help="Alto de salida del plano de referencia.")
+    parser.add_argument(
+        "--classic",
+        action="store_true",
+        help="Ejecuta el anotador clásico basado en atajos de teclado (PolygonAnnotator).",
+    )
+    parser.add_argument(
+        "--draft-dir",
+        type=Path,
+        default=Path("outputs/stage3_assistant_redesign/drafts"),
+        help="Directorio seguro de borradores si --output apunta a una configuración canónica.",
+    )
+    parser.add_argument(
+        "--allow-overwrite-canonical",
+        action="store_true",
+        help="Permite explícitamente sobrescribir archivos canónicos en data/configurations/.",
+    )
     args = parser.parse_args()
 
     setup_logging("INFO")
     ref_image = _load_reference_image(args.source, args.camera_id, args.frame_index)
 
+    loaded = None
     initial_spaces = None
     initial_cal = None
+    initial_zones = None
     if args.load is not None:
         loaded = load_camera_geometry(args.load)
         initial_spaces = loaded.spaces
-        initial_calibration = loaded.calibration
-        initial_cal = initial_calibration
+        initial_cal = loaded.calibration
+        initial_zones = loaded.zones  # Conserva GroundZones existentes.
 
-    annotator = PolygonAnnotator(
-        reference_image=ref_image,
-        camera_id=args.camera_id,
-        output_yaml=args.output,
-        initial_spaces=initial_spaces,
-        initial_calibration=initial_cal,
-        plane_width=args.plane_width,
-        plane_height=args.plane_height,
+    safe_output = resolve_safe_output_path(
+        args.output,
+        allow_canonical_overwrite=args.allow_overwrite_canonical,
+        draft_dir=args.draft_dir,
     )
-    annotator.run()
+
+    if args.classic:
+        annotator = PolygonAnnotator(
+            reference_image=ref_image,
+            camera_id=args.camera_id,
+            output_yaml=safe_output,
+            initial_spaces=initial_spaces,
+            initial_calibration=initial_cal,
+            initial_zones=initial_zones,
+            plane_width=args.plane_width,
+            plane_height=args.plane_height,
+            allow_canonical_overwrite=args.allow_overwrite_canonical,
+        )
+        result = annotator.run()
+    else:
+        session = AssistantSession(
+            reference_image=ref_image,
+            camera_id=args.camera_id,
+            output_yaml=safe_output,
+            initial_spaces=initial_spaces or (),
+            initial_calibration=initial_cal,
+            initial_zones=initial_zones or (),
+            plane_width=args.plane_width,
+            plane_height=args.plane_height,
+            allow_canonical_overwrite=args.allow_overwrite_canonical,
+            draft_dir=args.draft_dir,
+        )
+        ui = VisualAnnotationAssistant(session)
+        ui.run()
+        result = session.build_geometry_config(include_pending=False)
+    if loaded is not None:
+        diff = compare_geometry_versions(loaded, result)
+        print(
+            f"[DIFF] cámara={diff.camera_id} | intactos={len(diff.intact_space_ids)} | "
+            f"añadidos={len(diff.added_space_ids)} | modificados={len(diff.modified_spaces)} | "
+            f"eliminados={len(diff.removed_space_ids)} | zonas_intactas={diff.zones_intact} | "
+            f"cal_intacta={diff.calibration_intact}"
+        )
     return 0
 
 

@@ -17,3 +17,11 @@ lap==0.5.14               # Solver de asignación lineal requerido por BYTETrack
 
 # Fase 3 — Geometría de espacios y validación espacial
 shapely==2.2.0            # Polígonos, validación de autointersecciones, áreas, distancias y superposiciones
+
+# Fase 6 — Backend API, tiempo real y pruebas HTTP/WebSocket
+fastapi==0.170.3          # API REST y WebSockets de monitoreo en tiempo real
+uvicorn[standard]==0.58.0 # Servidor ASGI de ejecución local/producción
+pydantic==2.14.4          # Contratos DTO tipados y validación de entrada/salida
+python-multipart==0.0.37  # Subida en streaming de archivos de video locales
+websockets==17.4          # Soporte nativo de conexiones WebSocket
+httpx==0.29.0             # Cliente HTTP para pruebas automatizadas de integración FastAPI

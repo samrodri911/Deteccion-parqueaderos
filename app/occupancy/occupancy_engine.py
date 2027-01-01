@@ -116,6 +116,14 @@ class OccupancyEngine:
             if cam_id not in self._geometries:
                 continue
             geom = self._geometries[cam_id]
+            prior_local = {
+                sp.space_id: self._current_states[
+                    self._local_to_global.get((cam_id, sp.space_id), f"{cam_id}:{sp.space_id}")
+                ].status
+                for sp in geom.spaces
+                if self._local_to_global.get((cam_id, sp.space_id), f"{cam_id}:{sp.space_id}")
+                in self._current_states
+            }
             obs_map = evaluate_camera_frame_observations(
                 frame_input=frame_input,
                 spaces=geom.spaces,
@@ -126,6 +134,7 @@ class OccupancyEngine:
                 motion_tracker=self._motion_tracker,
                 local_to_global=self._local_to_global,
                 config=self.config,
+                prior_confirmed_statuses=prior_local,
             )
             for local_id, obs in obs_map.items():
                 self._last_cam_obs[(cam_id, local_id)] = obs
@@ -137,10 +146,21 @@ class OccupancyEngine:
                 for ref in local_refs
                 if ref in self._last_cam_obs
             ]
+            # Para espacios monocámara sin mapeo compartido, si la cámara entregó
+            # fotograma en este ciclo, evaluarla contra su propio timestamp para evitar
+            # falsos descartes por deriva de reloj con otra cámara independiente.
+            # Si la cámara NO entregó fotograma en este ciclo, usar el timestamp global
+            # para detectar desconexión/ausencia temporal y transicionar a UNKNOWN.
+            eval_ts = timestamp
+            if len(local_refs) == 1:
+                only_cam_id, _ = local_refs[0]
+                if only_cam_id in camera_inputs:
+                    eval_ts = float(camera_inputs[only_cam_id].timestamp)
+
             fused = fuse_camera_observations(
                 global_space_id=gid,
                 observations=obs_list,
-                timestamp=timestamp,
+                timestamp=eval_ts,
                 frame_id=frame_id,
                 config=self.config,
             )

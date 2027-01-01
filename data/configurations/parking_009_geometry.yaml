@@ -239,6 +239,22 @@ spaces:
   - - 0.964844
     - 0.70625
   notes: Costado derecho UFPArk
+- space_id: S13
+  camera_id: parking_009
+  enabled: true
+  origin: observed
+  reference_resolution:
+  - 1280
+  - 960
+  polygon_normalized:
+  - - 0.741406
+    - 0.865625
+  - - 0.796094
+    - 0.995833
+  - - 0.999219
+    - 0.989583
+  - - 0.997656
+    - 0.8625
 zones:
 - zone_id: LANE_CENTER
   camera_id: parking_009

@@ -1,0 +1,17 @@
+{
+  "clicks": 0,
+  "drags": 0,
+  "key_presses": 0,
+  "roi_ms": 502.11700005456805,
+  "calibration_ms": 368.83859999943525,
+  "row_detection_ms": 423.20049996487796,
+  "auto_generated_spaces": 0,
+  "accepted_without_edit": 0,
+  "edited_spaces": 0,
+  "rejected_spaces": 0,
+  "manual_spaces": 12,
+  "reconstructed_spaces": 0,
+  "abstained_rows": 0,
+  "saved_draft_path": "C:\\Users\\User\\Documents\\Proyectos Personales\\Deteccion parqueaderos\\data\\app_state\\geometries\\cam_8fa297b6_geometry.yaml",
+  "total_user_actions": 0
+}

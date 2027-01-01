@@ -17,7 +17,7 @@ processing:
 
 detection:
   model_path: "models/yolo11s.pt"   # Alternativas: models/yolo26n.pt (CPU), models/yolo26s.pt
-  confidence_threshold: 0.25
+  confidence_threshold: 0.10        # Alineado con track_low_thresh=0.10 (Fase 5 filtra min_detection_confidence=0.30)
   iou_threshold: 0.45
   imgsz: 640
   device: auto                      # auto | cuda | cuda:0 | cpu
@@ -25,9 +25,9 @@ detection:
   inference_interval: 1             # Ejecutar YOLO cada N fotogramas leídos
 
 tracking:
-  track_high_thresh: 0.50
+  track_high_thresh: 0.35
   track_low_thresh: 0.10
-  new_track_thresh: 0.60
+  new_track_thresh: 0.35
   match_thresh: 0.80
   track_buffer: 30                  # Equivalente a 30 frames @ 30 FPS (~1.0 s)
   frame_rate: 30.0                  # Se recalcula desde FPS efectivo cuando se usa el CLI
